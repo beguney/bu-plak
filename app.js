@@ -590,6 +590,7 @@ const closePop=()=>{pop.hidden=true;menuBtn.setAttribute('aria-expanded','false'
 function act(a){
   closePop();
   if(a==='mine'){closeFriendShelf();return}
+  if(a==='me'){openMe();return}
   if(a==='acct'){if(cloud.user&&cloud.profile)loadFriends().then(()=>openAccount()).catch(()=>openAccount());else openAccount();return}
   if(a==='add')openForm();else if(a==='motion')toggleMotion();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
 }
@@ -637,6 +638,56 @@ for(const d of document.querySelectorAll('dialog.sheet')){
 }
 
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b||b.dataset.list===state.list)return;state.list=b.dataset.list;try{localStorage.setItem('plak-list',state.list)}catch{}buzz();render()});
+/* ---------- profile ---------- */
+let avUrl='';
+async function loadAvatar(){try{const b=await getCover('me-avatar');if(avUrl)URL.revokeObjectURL(avUrl);avUrl=b?URL.createObjectURL(b):''}catch{avUrl=''}meBtnPaint()}
+function meBtnPaint(){const b=$('#meBtn');if(!b)return;const has=!!avUrl;b.classList.toggle('has',has);if(has){b.dataset.svg=b.dataset.svg||b.innerHTML;b.innerHTML=`<img src="${avUrl}" alt="">`}else if(b.dataset.svg)b.innerHTML=b.dataset.svg}
+const trMonth=d=>d.toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+const ROW=(k,label,extra='',chev=true)=>`<button type="button" class="prow" data-p="${k}"><span>${label}</span>${extra}${chev?'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>':''}</button>`;
+async function openMe(){
+  const d=$('#me');const own=state.recs.filter(r=>!r.want),want=state.recs.filter(r=>r.want);
+  const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+  const month=own.filter(r=>(r.added||0)>=m0).length,artists=new Set(own.map(r=>(r.artist||'').toLocaleLowerCase('tr')).filter(Boolean)).size;
+  let name='',user='',since='';
+  try{name=localStorage.getItem('plak-name')||''}catch{}
+  if(cloud.profile)user=cloud.profile.username;
+  if(cloud.user&&cloud.user.created_at)since=trMonth(new Date(cloud.user.created_at));
+  else{const first=state.recs.reduce((a,r)=>Math.min(a,r.added||Infinity),Infinity);if(isFinite(first))since=trMonth(new Date(first))}
+  const title=name||(user?'@'+user:'Plak sever');
+  const sub=cloud.user?(user&&name?'@'+user:''):'';
+  const stat=(n,l)=>`<div class="st"><b>${n}</b><span>${l}</span></div>`;
+  d.innerHTML=`<div class="nav"><button class="ic" type="button" data-p="close" aria-label="Kapat">${I.down}</button><span class="t">Profil</span><span style="width:44px"></span></div>
+  <div class="scroll"><div class="me-hero">
+    <button type="button" class="me-av" data-p="avatar" aria-label="Profil fotoğrafı">${avUrl?`<img src="${avUrl}" alt="">`:`<span>${esc((name||user||'B').slice(0,1).toLocaleUpperCase('tr'))}</span>`}<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.4-2h4.8l1.4 2h1.7A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg></i></button>
+    <div class="me-id"><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}${since?`<p class="since">${esc(since)} tarihinden beri</p>`:''}</div>
+  </div>
+  <div class="stats">${stat(own.length,'Koleksiyon')}${stat(month?'+'+month:'0','Bu ay eklenen')}${stat(want.length,'İstiyorum')}${stat(artists,'Sanatçı')}</div>
+  <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${cloud.friends.length||''}</em>`):ROW('signin','Hesap aç ya da giriş yap','<em>Arkadaşlarınla paylaş</em>')}</div>
+  <div class="pg"><h4>Ayarlar</h4>
+    <button type="button" class="prow" data-p="motion" role="switch" aria-checked="${motion.on}"><span>Eğince çevir</span><i class="sw"></i></button>
+    ${ROW('theme','Görünüm',`<em>${isDark()?'Gece':'Gündüz'}</em>`,false)}
+  </div>
+  <div class="pg"><h4>Verilerin</h4>${ROW('backup','Yedek al')}${ROW('restore','Yedekten geri yükle')}${ROW('imp','CSV içe aktar')}</div>
+  <div class="pg">${ROW('privacy','Gizlilik ve KVKK')}${cloud.user?ROW('logout','Çıkış yap','',false):''}</div>
+  <p class="ver">BuPlak</p>
+  </div>`;
+  if(!d.open)d.showModal();
+}
+$('#me').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-p]');if(!b)return;const d=$('#me'),p=b.dataset.p;buzz();
+  if(p==='close')return sheetClose(d);
+  if(p==='avatar')return $('#avf').click();
+  if(p==='motion'){if(motion.on){mSet('off');stopMotion()}else await askMotion();return mMenu()}
+  if(p==='theme'){setTheme(!isDark());return openMe()}
+  if(p==='friends'){sheetClose(d);return act('acct')}
+  if(p==='signin'){sheetClose(d);return openAccount()}
+  if(p==='backup')return backup();
+  if(p==='restore')return $('#bak').click();
+  if(p==='imp')return $('#csv').click();
+  if(p==='privacy')return window.open('gizlilik.html','_blank','noopener');
+  if(p==='logout'){await cloud.sb.auth.signOut();try{localStorage.removeItem('plak-name')}catch{}sheetClose(d);toast('Çıkış yapıldı')}
+});
+$('#avf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await shrink(f,600);await putCover('me-avatar',b);await loadAvatar();if($('#me').open)openMe();toast('Profil fotoğrafı güncellendi')}catch(err){toast(err.message||'Olmadı')}});
 /* ---------- tilt the phone, the sleeves turn ---------- */
 const motion={on:false,got:false,base:null,ty:0,tx:0,y:0,x:0,raf:0};
 const mPref=()=>{try{return localStorage.getItem('plak-motion')||''}catch{return''}};
@@ -662,8 +713,8 @@ async function askMotion(){
   if(needPerm()){try{const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){mSet('off');stopMotion();toast('Hareket izni verilmedi. Ayarlardan açabilirsin.');return false}}catch{return false}}
   mSet('on');startMotion();return true;
 }
-function toggleMotion(){$('#pop').hidden=true;if(motion.on){mSet('off');stopMotion();toast('Eğince çevirme kapandı')}else askMotion().then(ok=>ok&&toast('Telefonu sağa sola eğ, plak dönsün'))}
-function mMenu(){const s=$('#motionSt');if(s)s.textContent=motion.on?'Açık':'Kapalı'}
+function toggleMotion(){if(motion.on){mSet('off');stopMotion();toast('Eğince çevirme kapandı')}else askMotion().then(ok=>ok&&toast('Telefonu sağa sola eğ, plak dönsün'))}
+function mMenu(){const s=document.querySelector('#me [data-p=motion]');if(s)s.setAttribute('aria-checked',String(motion.on))}
 function mChip(){
   let c=$('#mchip');const show=!motion.on&&!mPref()&&state.recs.length>0&&'DeviceOrientationEvent' in window&&matchMedia('(pointer:coarse)').matches;
   if(!show){if(c)c.remove();return}
@@ -713,7 +764,7 @@ render();
   let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
   if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
   if($('#welcome').classList.contains('gone'))greet();
-  initMotion();
+  initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }
