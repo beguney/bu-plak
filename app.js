@@ -444,8 +444,10 @@ async function photoFind2(small,opt,msg,res){
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       draft.barcode=code;
       msg.textContent=`Barkod (${code}) kayıtlarda yok. İnternette aranıyor…`;
-      let ai=await aiFind(null,'',code);
-      if(!ai||ai.err||!(ai.title)){msg.textContent=`Barkod (${code}) kayıtlarda yok. Arka kapaktaki yazılardan tanınıyor…`;const a2=await aiFind(small,'back',code);if(a2&&!a2.err&&a2.title)ai=a2;else if(!ai||!ai.err)ai=a2}
+      msg.textContent=`Barkod (${code}) kayıtlarda yok. Google'da aranıyor…`;
+      let ai=await aiFind(null,'',code);const g=ai&&ai.err?ai.err.replace(/\.$/,''):(ai&&ai.title?'':'Google\'da da bulunamadı');
+      if(!ai||ai.err||!ai.title){msg.textContent=`Barkod (${code}): ${g}. Arka kapaktaki yazılardan tanınıyor…`;const a2=await aiFind(small,'back',code);
+        if(a2&&!a2.err&&a2.title)ai=a2;else{ai={err:`${g}; arka kapaktan da tanınamadı${a2&&a2.err?' ('+a2.err.replace(/\.$/,'')+')':''}`}}}
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
@@ -453,7 +455,7 @@ async function photoFind2(small,opt,msg,res){
         ['artist','title','year'].forEach(k=>ai[k]&&setField(k,ai[k]));
         msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı yok. Bilgileri forma yazdım; ön kapağı da çekersen kapağı bulmayı denerim.`;return;
       }
-      $('#mq').value=code;msg.textContent=`Barkod (${code}) kayıtlarda yok${ai&&ai.err?' ('+ai.err.replace(/\.$/,'')+')':''}. Şimdi ön kapağı çek, kapaktan tanıyayım.`;return;
+      $('#mq').value=code;msg.textContent=`Barkod (${code}) kayıtlarda yok. ${ai&&ai.err?ai.err.charAt(0).toUpperCase()+ai.err.slice(1)+'. ':''}Şimdi ön kapağı çek, kapaktan tanıyayım.`;return;
     }
     aiErr='';
     {
