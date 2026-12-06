@@ -401,13 +401,13 @@ function cleanWords(t){
   return [...new Set(t.replace(/[^\p{L}\p{N}' ]+/gu,' ').split(/\s+/).filter(w=>w.length>=3&&/\p{L}/u.test(w)&&!stop.has(w.toUpperCase())))].slice(0,10);
 }
 /* cover / label recognition through the plak-tani function (Gemini). Silent fallback to OCR when unavailable. */
-async function aiFind(img,mode){
+async function aiFind(img,mode,code){
   if(!cloud.sb)return{err:'Tanıma servisi ayarlı değil.'};
   try{
     if(!cloud.user){const {data}=await cloud.sb.auth.getSession();
       if(!(data&&data.session)){const {error}=await cloud.sb.auth.signInAnonymously();if(error)return{err:/disabled|not enabled/i.test(error.message)?'Hesapsız tanıma kapalı (Supabase\'de misafir girişi açılmalı).':'Tanıma servisine bağlanılamadı.'}}}
-    const b=await shrink(img,1024);const data=await b64(b);
-    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:{image:data,mode}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),25000))]);
+    const data=img?await b64(await shrink(img,1024)):'';
+    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:img?{image:data,mode,barcode:code||''}:{barcode:code}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),25000))]);
     if(r.error){const st=r.error.context&&r.error.context.status;let code='';try{code=(await r.error.context.json()).error||''}catch{}
       const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'günlük ücretsiz sınır doldu':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
       return{err:'Tanıma servisi çalışmadı: '+why+'.'}}
@@ -443,8 +443,9 @@ async function photoFind2(small,opt,msg,res){
       const list=await byBarcode(code);
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       draft.barcode=code;
-      msg.textContent=`Barkod (${code}) kayıtlarda yok. Arka kapaktaki yazılardan tanınıyor…`;
-      const ai=await aiFind(small,'back');
+      msg.textContent=`Barkod (${code}) kayıtlarda yok. İnternette aranıyor…`;
+      let ai=await aiFind(null,'',code);
+      if(!ai||ai.err||!(ai.title)){msg.textContent=`Barkod (${code}) kayıtlarda yok. Arka kapaktaki yazılardan tanınıyor…`;const a2=await aiFind(small,'back',code);if(a2&&!a2.err&&a2.title)ai=a2;else if(!ai||!ai.err)ai=a2}
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
