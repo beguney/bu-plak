@@ -207,3 +207,18 @@ dialog[open] .disc{transform:translateX(32%) rotate(40deg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .nav .ic:focus-visible,.nav .tx:focus-visible{outline:none}
+
+/* friends */
+.who{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;margin:6px auto 0;padding:6px 6px 6px 16px;border-radius:20px;background:var(--pill);color:var(--pillink);font-size:13px;font-weight:500;animation:fadein .35s ease}
+.who[hidden]{display:none}
+.who button{height:28px;padding:0 12px;border-radius:14px;background:rgba(127,127,127,.25);font-size:12px;font-weight:600}
+.acc-hero{text-align:center;padding:10px 32px 6px}
+.acc-hero h2{margin:0;font-size:22px;font-weight:600;letter-spacing:-.03em}
+.acc-hero p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.av{width:72px;height:72px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:var(--pill);color:var(--pillink);font-size:28px;font-weight:600}
+.av.s{width:40px;height:40px;font-size:16px;margin:0;flex:none}
+.frow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+.frow b{display:block;font-size:15px;font-weight:600}.frow small{display:block;font-size:13px;color:var(--mute)}
+.frow>span:nth-child(2){flex:1}
+.frow svg{width:18px;height:18px;color:var(--mute)}
+.frow:active{opacity:.5}

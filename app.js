@@ -57,7 +57,7 @@ function spineColors(r){
 }
 function filtered(){
   const q=state.q.toLocaleLowerCase('tr');
-  const a=state.recs.filter(r=>!q||[r.artist,r.title,r.label,r.catno,r.year,r.genre,r.notes].join(' ').toLocaleLowerCase('tr').includes(q));
+  const a=cur().filter(r=>!q||[r.artist,r.title,r.label,r.catno,r.year,r.genre,r.notes].join(' ').toLocaleLowerCase('tr').includes(q));
   const k=state.sort;
   return a.sort((x,y)=>k==='added'?(y.added||0)-(x.added||0):k==='year'?(Number(x.year)||9999)-(Number(y.year)||9999):String(x[k]||'').localeCompare(String(y[k]||''),'tr'));
 }
@@ -69,7 +69,9 @@ function chrome(){
 function render(){
   chrome();
   const v=$('#view'),a=filtered(),foot=$('#foot');
-  if(!state.recs.length){
+  const who=$('#who');who.hidden=!state.friend;if(state.friend)who.innerHTML=`<span>@${esc(state.friend.username)} rafı · ${state.friend.recs.length} plak</span><button type="button" data-act="mine">Rafıma dön</button>`;
+  if(!cur().length){
+    if(state.friend){foot.textContent='';v.innerHTML='<div class="empty"><h2>Bu raf boş</h2><p>Arkadaşın henüz plak eklememiş.</p></div>';return}
     foot.textContent='';
     v.innerHTML=`<div class="empty"><div class="art"><div class="sleeve"></div><div class="rec"></div></div><h2>Rafın boş</h2><p>İlk plağının arka kapağındaki barkodu çek. Kapak, baskı bilgileri ve parçalar kendiliğinden gelsin.</p><button class="pbtn" type="button" data-act="add">${I.plus}Plak ekle</button><button class="tbtn" type="button" data-act="restore">Yedekten geri yükle</button></div>`;
     return;
@@ -103,7 +105,7 @@ function tilt(){
   }
   items.forEach(s=>s.classList.toggle('on',s===best));
   if(best&&best!==lastOn){if(lastOn)buzz();lastOn=best;
-    const r=state.recs.find(x=>x.id===best.dataset.id);
+    const r=cur().find(x=>x.id===best.dataset.id);
     if(r){$('#cap').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span>`;
       const all=[...items];$('#foot').textContent=`${all.indexOf(best)+1} / ${all.length}`}
   }
@@ -115,19 +117,21 @@ function step(n){const c=$('#crate');if(!c)return;const on=c.querySelector('.sl.
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
 function setTheme(t){
   document.documentElement.dataset.theme=t;try{localStorage.setItem('plak-theme',t)}catch{}
-  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.setAttribute('content',t==='dark'?'#121110':'#efece7');m.removeAttribute('media')});
+  const col=t==='dark'?'#121110':'#efece7';
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.remove());
+  const m=document.createElement('meta');m.name='theme-color';m.content=col;document.head.appendChild(m);
   chrome();
 }
 
 /* ---------- detail ---------- */
 const kv=rows=>`<div class="kv">${rows.map(([k,v])=>`<div class="r"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`;
 function openDet(id){
-  const r=state.recs.find(x=>x.id===id);if(!r)return;
+  const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
   const ed=[['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
   const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2]]:['',t]});
   const d=$('#det');
-  d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button></div>
+  d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
   <div class="scroll"><div class="dt">
    <div class="hero"><div class="dart" style="--lab:${esc(spineColors(r)[0])}"><div class="disc"></div>${cover(r)}</div></div>
    <div class="info">
@@ -136,7 +140,7 @@ function openDet(id){
     <div data-pane="a">${alb.length?kv(alb):''}${tr.length?`<div class="kv">${tr.map(([n,t])=>`<div class="r tr"><span class="n">${esc(n)}</span><span>${esc(t)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}</div>
     <div data-pane="b" hidden>${ed.length?kv(ed):'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}</div>
     <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
-    <button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>
+    ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>`}
    </div></div></div>`;
   d.showModal();buzz();
 }
@@ -151,7 +155,7 @@ $('#det').addEventListener('click',async e=>{
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Silmek için tekrar dokun';return}
     const id=b.dataset.id;await delRec(id);await delCover(id).catch(()=>{});
     if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}
-    state.recs=state.recs.filter(x=>x.id!==id);sheetClose(d);render();toast('Silindi');
+    state.recs=state.recs.filter(x=>x.id!==id);sheetClose(d);render();toast('Silindi');delRemote(id);
   }
 });
 
@@ -202,12 +206,12 @@ async function setCover(blob){
 $('#frm').addEventListener('submit',async e=>{
   e.preventDefault();formVals();
   if(!draft.artist||!draft.title){toast('Sanatçı ve albüm adı gerekli');return}
-  const {_blob,_preview,...rec}=draft;rec.added=rec.added||Date.now();
+  const {_blob,_preview,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
   try{
     if(_blob){await putCover(rec.id,_blob);rec.hasCover=true;if(urls.has(rec.id))URL.revokeObjectURL(urls.get(rec.id));urls.set(rec.id,_preview)}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
-    sheetClose($('#frm'));render();toast('Kaydedildi');buzz();
+    sheetClose($('#frm'));render();toast('Kaydedildi');buzz();pushRec(rec).catch(()=>{});
   }catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 });
 function shrink(file,max){return new Promise((res,rej)=>{const i=new Image();const u=URL.createObjectURL(file);i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Görsel işlenemedi')),'image/jpeg',.86)};i.onerror=()=>rej(new Error('Görsel açılamadı'));i.src=u})}
@@ -366,7 +370,7 @@ $('#bak').addEventListener('change',async e=>{
       if(c&&/^data:image\//.test(c)){const b=await (await fetch(c)).blob();await putCover(r.id,b);r.hasCover=true;urls.delete(r.id)}
       await putRec(r);n++;
     }
-    await load();toast(`${n} plak geri yüklendi`);
+    await load();toast(`${n} plak geri yüklendi`);pushAll();
   }catch(err){toast(err.message||'Yedek okunamadı')}
 });
 function parseCSV(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);out.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);out.push(row)}return out.filter(r=>r.some(Boolean))}
@@ -385,7 +389,143 @@ $('#csv').addEventListener('change',async e=>{
     if(!rec.artist||!rec.title)continue;
     await putRec(rec);n++;
   }
-  await load();toast(n?`${n} plak içe aktarıldı`:'Yeni plak bulunamadı');
+  await load();toast(n?`${n} plak içe aktarıldı`:'Yeni plak bulunamadı');pushAll();
+});
+
+/* ---------- cloud: account, sync, friends (Supabase) ---------- */
+const CFG=window.PLAK_CFG||{};
+const cloud={sb:null,user:null,profile:null,friends:[]};
+const cur=()=>state.friend?state.friend.recs:state.recs;
+function cloudOn(){return !!(CFG.url&&CFG.key&&window.supabase)}
+function initCloud(){
+  if(!cloudOn())return;
+  cloud.sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true}});
+  cloud.sb.auth.onAuthStateChange((ev,session)=>{
+    const u=session&&session.user||null;const changed=(u&&u.id)!==(cloud.user&&cloud.user.id);
+    cloud.user=u;if(changed&&u)afterLogin();if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
+  });
+}
+async function afterLogin(){
+  try{
+    const {data}=await cloud.sb.from('profiles').select('*').eq('id',cloud.user.id).maybeSingle();
+    cloud.profile=data||null;
+    if(!cloud.profile){openAccount();return}
+    await pullOwn();await pushAll();await loadFriends();render();
+  }catch(e){toast('Hesaba bağlanılamadı')}
+}
+const pub=path=>cloud.sb.storage.from('covers').getPublicUrl(path).data.publicUrl;
+function clean(rec){const {hasCover,_blob,_preview,...d}=rec;return d}
+async function pushRec(rec){
+  if(!cloud.user||!cloud.profile)return;
+  let cover_path=rec.coverPath||null;
+  if(rec.hasCover&&!rec.coverPath){
+    const b=await getCover(rec.id).catch(()=>null);
+    if(b){const p=`${cloud.user.id}/${rec.id}.jpg`;const {error}=await cloud.sb.storage.from('covers').upload(p,b,{upsert:true,contentType:'image/jpeg'});if(!error){cover_path=p;rec.coverPath=p;await putRec(rec)}}
+  }
+  await cloud.sb.from('records').upsert({user_id:cloud.user.id,id:rec.id,data:clean(rec),cover_path,updated_at:new Date(rec.updated||rec.added||Date.now()).toISOString()});
+}
+async function pushAll(){for(const r of state.recs){try{await pushRec(r)}catch{}}}
+async function delRemote(id){if(!cloud.user)return;try{await cloud.sb.from('records').delete().eq('user_id',cloud.user.id).eq('id',id);await cloud.sb.storage.from('covers').remove([`${cloud.user.id}/${id}.jpg`])}catch{}}
+async function pullOwn(){
+  const {data,error}=await cloud.sb.from('records').select('*').eq('user_id',cloud.user.id);if(error)return;
+  const mine=new Map(state.recs.map(r=>[r.id,r]));let n=0;
+  for(const row of data){
+    const l=mine.get(row.id),rt=Date.parse(row.updated_at)||0;
+    if(l&&(l.updated||l.added||0)>=rt)continue;
+    const r={...row.data,id:row.id,coverPath:row.cover_path||undefined,hasCover:l?l.hasCover:false};
+    if(row.cover_path&&!r.hasCover)r.coverUrl=pub(row.cover_path);
+    await putRec(r);n++;
+  }
+  if(n)await load();
+}
+async function loadFriends(){
+  const {data:fr}=await cloud.sb.from('friends').select('followee').eq('follower',cloud.user.id);
+  const ids=(fr||[]).map(x=>x.followee);
+  if(!ids.length){cloud.friends=[];return}
+  const {data:ps}=await cloud.sb.from('profiles').select('id,username,display_name').in('id',ids);
+  const {data:cnt}=await cloud.sb.from('records').select('user_id').in('user_id',ids);
+  const c={};(cnt||[]).forEach(x=>c[x.user_id]=(c[x.user_id]||0)+1);
+  cloud.friends=(ps||[]).map(p=>({...p,count:c[p.id]||0})).sort((a,b)=>a.username.localeCompare(b.username));
+}
+async function openFriendShelf(f){
+  toast(`@${f.username} rafı açılıyor…`);
+  const {data,error}=await cloud.sb.from('records').select('*').eq('user_id',f.id);
+  if(error){toast('Raf açılamadı');return}
+  state.friend={...f,recs:data.map(row=>({...row.data,id:'f_'+row.id,coverUrl:row.cover_path?pub(row.cover_path):row.data.coverUrl,hasCover:false}))};
+  state.q='';$('#q').value='';render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap');
+}
+function closeFriendShelf(){state.friend=null;render()}
+
+/* account sheet */
+function openAccount(mode){
+  const f=$('#acct');
+  if(!cloudOn()){f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Hesap</span><span style="width:44px"></span></div><div class="scroll"><div class="empty" style="padding-top:40px"><h2>Henüz bağlı değil</h2><p>Arkadaş özelliği kuruluyor. Kurulum bitince burada giriş yapabileceksin.</p></div></div>`;f.showModal();return}
+  if(!cloud.user){
+    const up=mode!=='in';
+    f.innerHTML=`<form id="af" novalidate style="display:contents"><div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">${up?'Hesap aç':'Giriş yap'}</span><span style="width:44px"></span></div>
+    <div class="scroll"><div class="acc-hero"><h2>${up?'Rafını arkadaşlarınla paylaş':'Tekrar hoş geldin'}</h2><p>${up?'Hesap açınca plakların hesabına kaydedilir, arkadaşlarını ekleyip raflarını gezebilirsin.':'E-posta ve şifrenle gir, rafın geri gelsin.'}</p></div>
+    <div class="fg">${up?'<div class="fr"><label for="a-u">Kullanıcı adı</label><input id="a-u" name="u" autocomplete="username" autocapitalize="none" placeholder="burak" required></div>':''}
+    <div class="fr"><label for="a-e">E-posta</label><input id="a-e" name="e" type="email" autocomplete="email" autocapitalize="none" placeholder="ad@ornek.com" required></div>
+    <div class="fr"><label for="a-p">Şifre</label><input id="a-p" name="p" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="En az 6 karakter" required></div></div>
+    <p class="msg" id="amsg"></p>
+    <div style="text-align:center;margin-top:18px"><button class="pbtn" type="submit">${up?'Hesap aç':'Giriş yap'}</button><button class="tbtn" type="button" data-mode="${up?'in':'up'}">${up?'Zaten hesabım var':'Yeni hesap aç'}</button></div></div></form>`;
+  }else if(!cloud.profile){
+    f.innerHTML=`<form id="pf" novalidate style="display:contents"><div class="nav"><span style="width:44px"></span><span class="t">Kullanıcı adı</span><span style="width:44px"></span></div><div class="scroll"><div class="acc-hero"><h2>Bir kullanıcı adı seç</h2><p>Arkadaşların seni bu adla bulacak.</p></div><div class="fg"><div class="fr"><label for="p-u">Kullanıcı adı</label><input id="p-u" name="u" autocapitalize="none" placeholder="burak" required></div></div><p class="msg" id="amsg"></p><div style="text-align:center;margin-top:18px"><button class="pbtn" type="submit">Devam</button></div></div></form>`;
+  }else{
+    f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Arkadaşlar</span><span style="width:44px"></span></div>
+    <div class="scroll"><div class="acc-hero"><div class="av">${esc(cloud.profile.username.slice(0,1).toUpperCase())}</div><h2>@${esc(cloud.profile.username)}</h2><p>${state.recs.length} plak · hesabına kayıtlı</p></div>
+    <div class="fg"><h4>Arkadaş ekle</h4><form id="ff2" class="fsr" style="margin:0" novalidate><label>${I.plus}<input id="fu" placeholder="Kullanıcı adı" autocapitalize="none" autocomplete="off" enterkeyhint="go"></label></form><p class="msg" id="fmsg" style="text-align:left;margin:8px 0 0"></p></div>
+    <div class="fg"><h4>Rafları</h4>${cloud.friends.length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaş eklemedin. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz.</p>'}</div>
+    <button class="del" type="button" data-act="logout" style="color:var(--mute)">Çıkış yap</button></div>`;
+  }
+  if(!f.open)f.showModal();
+}
+$('#acct').addEventListener('click',async e=>{
+  const f=$('#acct');const b=e.target.closest('[data-act]');
+  if(b&&b.dataset.act==='close')return sheetClose(f);
+  if(b&&b.dataset.act==='logout'){await cloud.sb.auth.signOut();sheetClose(f);toast('Çıkış yapıldı');return}
+  const m=e.target.closest('[data-mode]');if(m){openAccount(m.dataset.mode);return}
+  const fr=e.target.closest('[data-fid]');if(fr){const x=cloud.friends.find(y=>y.id===fr.dataset.fid);sheetClose(f);if(x)openFriendShelf(x)}
+});
+const UN=/^[a-z0-9_.]{3,24}$/;
+$('#acct').addEventListener('submit',async e=>{
+  e.preventDefault();const fm=e.target,msg=$('#amsg')||$('#fmsg');
+  const btn=fm.querySelector('[type=submit]');btn&&(btn.disabled=true);
+  try{
+    if(fm.id==='af'){
+      const em=fm.e.value.trim(),pw=fm.p.value,un=fm.u?fm.u.value.trim().toLowerCase():'';
+      if(fm.u&&!UN.test(un))throw new Error('Kullanıcı adı 3-24 karakter olmalı: küçük harf, rakam, _ ya da .');
+      if(pw.length<6)throw new Error('Şifre en az 6 karakter olmalı');
+      if(fm.u){
+        const {data:ex}=await cloud.sb.from('profiles').select('id').eq('username',un).maybeSingle().then(r=>r,()=>({data:null}));
+        const {data,error}=await cloud.sb.auth.signUp({email:em,password:pw});
+        if(error)throw error;
+        if(!data.session)throw new Error('Hesap açıldı ama e-posta onayı açık. Supabase ayarından "Confirm email"i kapatmak gerekiyor.');
+        cloud.user=data.user;
+        const {error:pe}=await cloud.sb.from('profiles').insert({id:data.user.id,username:un});
+        if(pe)throw new Error(pe.code==='23505'?'Bu kullanıcı adı alınmış, başka bir tane dene':'Profil oluşturulamadı');
+        cloud.profile={id:data.user.id,username:un};
+        await pushAll();await loadFriends();openAccount();render();toast('Hesabın hazır');
+      }else{
+        const {error}=await cloud.sb.auth.signInWithPassword({email:em,password:pw});
+        if(error)throw new Error(error.message.includes('Invalid')?'E-posta ya da şifre yanlış':error.message);
+        sheetClose($('#acct'));toast('Giriş yapıldı');
+      }
+    }else if(fm.id==='pf'){
+      const un=fm.u.value.trim().toLowerCase();if(!UN.test(un))throw new Error('Kullanıcı adı 3-24 karakter olmalı: küçük harf, rakam, _ ya da .');
+      const {error}=await cloud.sb.from('profiles').insert({id:cloud.user.id,username:un});
+      if(error)throw new Error(error.code==='23505'?'Bu kullanıcı adı alınmış':'Kaydedilemedi');
+      cloud.profile={id:cloud.user.id,username:un};await pullOwn();await pushAll();await loadFriends();openAccount();render();
+    }else if(fm.id==='ff2'){
+      const un=$('#fu').value.trim().toLowerCase().replace(/^@/,'');if(!un)return;
+      if(un===cloud.profile.username)throw new Error('Bu senin kullanıcı adın');
+      const {data:p}=await cloud.sb.from('profiles').select('id,username').eq('username',un).maybeSingle();
+      if(!p)throw new Error(`@${un} bulunamadı`);
+      const {error}=await cloud.sb.from('friends').insert({follower:cloud.user.id,followee:p.id});
+      if(error&&error.code!=='23505')throw new Error('Eklenemedi');
+      await loadFriends();openAccount();toast(`@${p.username} eklendi`);buzz();
+    }
+  }catch(err){if(msg)msg.textContent=err.message||'Bir sorun oldu';btn&&(btn.disabled=false)}
 });
 
 /* ---------- events ---------- */
@@ -393,6 +533,8 @@ const pop=$('#pop'),menuBtn=$('#menuBtn');
 const closePop=()=>{pop.hidden=true;menuBtn.setAttribute('aria-expanded','false')};
 function act(a){
   closePop();
+  if(a==='mine'){closeFriendShelf();return}
+  if(a==='acct'){if(cloud.user&&cloud.profile)loadFriends().then(()=>openAccount()).catch(()=>openAccount());else openAccount();return}
   if(a==='add')openForm();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
 }
 menuBtn.onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden;menuBtn.setAttribute('aria-expanded',String(!pop.hidden))};
@@ -441,7 +583,7 @@ for(const d of document.querySelectorAll('dialog.sheet')){
 /* ---------- boot ---------- */
 render();
 (async()=>{
-  try{idb=await openDB();await load()}
+  try{idb=await openDB();await load();initCloud()}
   catch{$('#status').textContent='Bu tarayıcı kayıt yapmaya izin vermiyor; gizli sekmede olabilirsin.';return}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
