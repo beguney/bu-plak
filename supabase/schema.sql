@@ -47,6 +47,7 @@ drop policy if exists "private own" on public.records_private;
 create policy "private own" on public.records_private for all to authenticated
   using (user_id = auth.uid() and public.is_member()) with check (user_id = auth.uid() and public.is_member());
 
+alter table public.friends add column if not exists approved boolean not null default false;
 alter table public.profiles enable row level security;
 alter table public.records  enable row level security;
 alter table public.friends  enable row level security;
@@ -58,14 +59,31 @@ drop policy if exists "profiles write own" on public.profiles;
 create policy "profiles write own" on public.profiles for all to authenticated using (id = auth.uid() and public.is_member()) with check (id = auth.uid() and public.is_member());
 
 drop policy if exists "records read" on public.records;
-create policy "records read" on public.records for select to authenticated using (public.is_member());
+-- Raflar: sahibine ve onaylanmış arkadaşlara açık (istek bir taraftan gelir, onaylanınca iki taraf da görür)
+create or replace function public.is_friend(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.friends f where f.approved
+    and ((f.follower = auth.uid() and f.followee = other) or (f.follower = other and f.followee = auth.uid())));
+$$;
+revoke all on function public.is_friend(uuid) from public, anon;
+grant execute on function public.is_friend(uuid) to authenticated;
+create policy "records read" on public.records for select to authenticated
+  using (public.is_member() and (user_id = auth.uid() or public.is_friend(user_id)));
 drop policy if exists "records write own" on public.records;
 create policy "records write own" on public.records for all to authenticated using (user_id = auth.uid() and public.is_member()) with check (user_id = auth.uid() and public.is_member());
 
 drop policy if exists "friends read own" on public.friends;
 create policy "friends read own" on public.friends for select to authenticated using ((follower = auth.uid() or followee = auth.uid()) and public.is_member());
 drop policy if exists "friends write own" on public.friends;
-create policy "friends write own" on public.friends for all to authenticated using (follower = auth.uid() and public.is_member()) with check (follower = auth.uid() and public.is_member());
+drop policy if exists "friends request" on public.friends;
+create policy "friends request" on public.friends for insert to authenticated
+  with check (follower = auth.uid() and approved = false and public.is_member());
+drop policy if exists "friends approve" on public.friends;
+create policy "friends approve" on public.friends for update to authenticated
+  using (followee = auth.uid() and public.is_member()) with check (followee = auth.uid());
+drop policy if exists "friends remove" on public.friends;
+create policy "friends remove" on public.friends for delete to authenticated
+  using ((follower = auth.uid() or followee = auth.uid()) and public.is_member());
 
 -- Kapak fotoğrafları: herkes görebilir, herkes sadece kendi klasörüne yükler
 insert into storage.buckets (id, name, public) values ('covers', 'covers', true)

@@ -664,7 +664,7 @@ function initCloud(){
   cloud.sb.auth.onAuthStateChange((ev,session)=>{
     let u=session&&session.user||null;cloud.anon=!!(u&&u.is_anonymous);if(cloud.anon)u=null; // background guest session for cover recognition only
     const changed=(u&&u.id)!==(cloud.user&&cloud.user.id);
-    cloud.user=u;if(u)hideWelcome();if(changed&&u)setTimeout(afterLogin,0);if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
+    cloud.user=u;if(u)hideWelcome();if(changed&&u)setTimeout(afterLogin,0);if(!u){cloud.profile=null;cloud.friends=[];cloud.reqs=[];cloud.sent=[];reqDot();state.friend=null;render()}
   });
 }
 let signing=false;
@@ -704,14 +704,21 @@ async function pullOwn(){
   if(n)await load();
 }
 async function loadFriends(){
-  const {data:fr}=await cloud.sb.from('friends').select('followee').eq('follower',cloud.user.id);
-  const ids=(fr||[]).map(x=>x.followee);
-  if(!ids.length){cloud.friends=[];return}
+  const me=cloud.user.id;
+  const {data:fr}=await cloud.sb.from('friends').select('follower,followee,approved').or(`follower.eq.${me},followee.eq.${me}`);
+  const other=x=>x.follower===me?x.followee:x.follower,st=new Map(),rank={ok:3,req:2,sent:1};
+  (fr||[]).forEach(x=>{const o=other(x),v=x.approved?'ok':x.follower===me?'sent':'req';if(!st.has(o)||rank[v]>rank[st.get(o)])st.set(o,v)});
+  const ids=[...st.keys()];
+  if(!ids.length){cloud.friends=[];cloud.reqs=[];cloud.sent=[];reqDot();return}
   const {data:ps}=await cloud.sb.from('profiles').select('id,username,display_name').in('id',ids);
-  const {data:cnt}=await cloud.sb.from('records').select('user_id').in('user_id',ids);
+  const ok=ids.filter(i=>st.get(i)==='ok');
+  const {data:cnt}=ok.length?await cloud.sb.from('records').select('user_id').in('user_id',ok):{data:[]};
   const c={};(cnt||[]).forEach(x=>c[x.user_id]=(c[x.user_id]||0)+1);
-  cloud.friends=(ps||[]).map(p=>({...p,count:c[p.id]||0})).sort((a,b)=>a.username.localeCompare(b.username));
+  const all=(ps||[]).map(p=>({...p,count:c[p.id]||0,st:st.get(p.id)})).sort((a,b)=>a.username.localeCompare(b.username));
+  cloud.friends=all.filter(x=>x.st==='ok');cloud.reqs=all.filter(x=>x.st==='req');cloud.sent=all.filter(x=>x.st==='sent');reqDot();
 }
+function reqDot(){const b=$('#frBtn');if(b)b.classList.toggle('rq',!!(cloud.reqs&&cloud.reqs.length))}
+async function unfriend(id){const me=cloud.user.id;await cloud.sb.from('friends').delete().eq('follower',id).eq('followee',me);await cloud.sb.from('friends').delete().eq('follower',me).eq('followee',id)}
 async function openFriendShelf(f){
   toast(`@${f.username} rafı açılıyor…`);
   const {data,error}=await cloud.sb.from('records').select('*').eq('user_id',f.id);
@@ -756,7 +763,9 @@ function openAccount(mode){
     f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Arkadaşlar</span><span style="width:44px"></span></div>
     <div class="scroll"><div class="acc-hero"><div class="av">${esc(cloud.profile.username.slice(0,1).toUpperCase())}</div><h2>@${esc(cloud.profile.username)}</h2><p>${state.recs.length} plak · hesabına kayıtlı</p></div>
     <div class="fg"><h4>Arkadaş ekle</h4><form id="ff2" class="fsr" style="margin:0" novalidate><label>${I.plus}<input id="fu" placeholder="Kullanıcı adı" autocapitalize="none" autocomplete="off" enterkeyhint="go"></label></form><p class="msg" id="fmsg" style="text-align:left;margin:8px 0 0"></p></div>
-    <div class="fg"><h4>Rafları</h4>${cloud.friends.length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaş eklemedin. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz.</p>'}</div>
+    ${(cloud.reqs||[]).length?`<div class="fg"><h4>İstekler</h4>${cloud.reqs.map(x=>`<div class="frow frq"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>Arkadaş olmak istiyor</small></span><button type="button" class="fbt no" data-fno="${esc(x.id)}">Sil</button><button type="button" class="fbt ok" data-fok="${esc(x.id)}">Onayla</button></div>`).join('')}</div>`:''}
+    <div class="fg"><h4>Arkadaşlar</h4>${cloud.friends.length||(cloud.sent||[]).length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')+(cloud.sent||[]).map(x=>`<div class="frow frq"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>İstek gönderildi</small></span><button type="button" class="fbt no" data-fno="${esc(x.id)}">Geri al</button></div>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaşın yok. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz. O onaylayınca birbirinizin rafını görürsünüz.</p>'}</div>
+    ${cloud.friends.length?'<p class="msg" style="text-align:left;margin:14px 0 0">Rafını yalnızca onayladığın arkadaşların görür. Fiyat, not ve nereden bilgisi sadece sana açıktır.</p>':''}
 </div>`;
   }
   tabOpen(f);requestAnimationFrame(()=>fitMarks(f));
@@ -768,6 +777,8 @@ $('#acct').addEventListener('click',async e=>{
   const o=e.target.closest('[data-oauth]');if(o){oauth(o.dataset.oauth);return}
   if(b&&b.dataset.act==='wipe'){if(!confirmWipe){confirmWipe=true;b.textContent='Emin misin? Tekrar bas';setTimeout(()=>{confirmWipe=false;if(b.isConnected)b.textContent='Hesabımı ve verilerimi sil'},4000);return}await wipeAccount();sheetClose(f);return}
   const m=e.target.closest('[data-mode]');if(m){openAccount(m.dataset.mode);return}
+  const ok=e.target.closest('[data-fok]');if(ok){ok.disabled=true;const {error}=await cloud.sb.from('friends').update({approved:true}).eq('follower',ok.dataset.fok).eq('followee',cloud.user.id);toast(error?'Onaylanamadı':'Artık arkadaşsınız');if(!error)buzz();await loadFriends();openAccount();return}
+  const no=e.target.closest('[data-fno]');if(no){no.disabled=true;await unfriend(no.dataset.fno).catch(()=>{});await loadFriends();openAccount();return}
   const fr=e.target.closest('[data-fid]');if(fr){const x=cloud.friends.find(y=>y.id===fr.dataset.fid);sheetClose(f);if(x)openFriendShelf(x)}
 });
 let confirmWipe=false;
@@ -828,9 +839,11 @@ $('#acct').addEventListener('submit',async e=>{
       if(un===cloud.profile.username)throw new Error('Bu senin kullanıcı adın');
       const {data:p}=await cloud.sb.from('profiles').select('id,username').eq('username',un).maybeSingle();
       if(!p)throw new Error(`@${un} bulunamadı`);
+      if((cloud.reqs||[]).some(x=>x.id===p.id)){const {error}=await cloud.sb.from('friends').update({approved:true}).eq('follower',p.id).eq('followee',cloud.user.id);if(error)throw new Error('Onaylanamadı');await loadFriends();openAccount();toast('Artık arkadaşsınız');buzz();return}
+      if(cloud.friends.some(x=>x.id===p.id))throw new Error(`@${p.username} zaten arkadaşın`);
       const {error}=await cloud.sb.from('friends').insert({follower:cloud.user.id,followee:p.id});
-      if(error&&error.code!=='23505')throw new Error('Eklenemedi');
-      await loadFriends();openAccount();toast(`@${p.username} eklendi`);buzz();
+      if(error&&error.code!=='23505')throw new Error('İstek gönderilemedi');
+      await loadFriends();openAccount();toast(`@${p.username} kullanıcısına istek gönderildi`);buzz();
     }
   }catch(err){const t=err.message||'Bir sorun oldu';if(msg)msg.textContent=t;toast(t);btn&&(btn.disabled=false)}
 });
@@ -1222,7 +1235,7 @@ async function openMe(view){
     <div class="me-id"><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}${since?`<p class="since">${esc(since)} tarihinden beri</p>`:''}</div>
   </div>
   <div class="stats">${stat(own.length,'Koleksiyon')}${stat(month?'+'+month:'0','Bu ay eklenen')}${stat(want.length,'İstiyorum')}${stat(artists,'Sanatçı')}</div>
-  <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${cloud.friends.length||''}</em>`):ROW('signin','Giriş yap ya da hesap aç','')}</div>
+  <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${(cloud.reqs||[]).length?cloud.reqs.length+' istek':cloud.friends.length||''}</em>`):ROW('signin','Giriş yap ya da hesap aç','')}</div>
   </div>`;
   }
   d.innerHTML=body;
