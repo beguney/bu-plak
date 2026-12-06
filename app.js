@@ -288,7 +288,7 @@ $('#frm').addEventListener('submit',async e=>{
     if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
-    if(_scan)scanSet(_scan,{st:rec.want?'istek':'eklendi',rid:rec.id,title:rec.title,artist:rec.artist});sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
+    if(_scan)scanSet(_scan,{st:rec.want?'istek':'eklendi',rid:rec.id,title:rec.title,artist:rec.artist,mbid:rec.mbid||''});sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
   }catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 });
 function shrink(file,max){return new Promise((res,rej)=>{const i=new Image();const u=URL.createObjectURL(file);i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Görsel işlenemedi')),'image/jpeg',.86)};i.onerror=()=>rej(new Error('Görsel açılamadı'));i.src=u})}
@@ -372,7 +372,7 @@ async function pickId(id){
       if((!r||!r.ok)&&rg.id)r=await fetch(CAA.replace('/release/','/release-group/')+encodeURIComponent(rg.id)+'/front-500').catch(()=>null);
       if(!r||!r.ok)throw 0;
       const cb=await r.blob();await setCover(cb);
-      if(draft._scan){const sid=draft._scan;shrink(cb,360).then(t=>putCover('scan:'+sid,t)).then(()=>{const u=scanUrls.get(sid);if(u)URL.revokeObjectURL(u);scanUrls.delete(sid);scanSet(sid,{official:true})}).catch(()=>{})}msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
+      if(draft._scan){const sid=draft._scan;scanSet(sid,{mbid:id,rg:rg.id||''});shrink(cb,360).then(t=>putCover('scan:'+sid,t)).then(()=>{const u=scanUrls.get(sid);if(u)URL.revokeObjectURL(u);scanUrls.delete(sid);scanSet(sid,{official:true})}).catch(()=>{})}msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
     }catch{
       if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
       else msg.textContent='Bilgiler dolduruldu; bu baskının kapağı bulunamadı, fotoğrafını çekebilirsin.'}
@@ -778,8 +778,21 @@ async function scanImg(id){if(scanUrls.has(id))return scanUrls.get(id);try{const
 const ST={bulundu:'Bulundu',eklendi:'Koleksiyonda',istek:'İstiyorum listesinde','bulunamadı':'Bulunamadı',aday:'Seçim bekliyor','aranıyor':'Aranıyor'};
 const BACK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 let taraAll=false,taraEdit=false;
+let backfilling=false;
+async function scanBackfill(){
+  if(backfilling)return;backfilling=true;let changed=false;
+  try{for(const o of scans().filter(o=>!o.official&&!o.nocov)){
+    let b=null;
+    const r=o.rid&&state.recs.find(x=>x.id===o.rid);const mb_=o.mbid||(r&&r.mbid)||'';
+    if(mb_||o.rg){for(const u of [mb_&&CAA+encodeURIComponent(mb_)+'/front-250',o.rg&&CAA.replace('/release/','/release-group/')+encodeURIComponent(o.rg)+'/front-250'].filter(Boolean)){const x=await fetch(u).catch(()=>null);if(x&&x.ok){b=await x.blob();break}}}
+    if(!b&&r&&r.hasCover)b=await getCover(r.id).catch(()=>null);
+    if(b){await putCover('scan:'+o.id,await shrink(b,360).catch(()=>b));const u=scanUrls.get(o.id);if(u)URL.revokeObjectURL(u);scanUrls.delete(o.id);const l=scans(),e=l.find(x=>x.id===o.id);if(e)e.official=true;saveScans(l);changed=true}
+    else if(r||mb_||o.rg){const l=scans(),e=l.find(x=>x.id===o.id);if(e)e.nocov=true;saveScans(l)}
+  }}finally{backfilling=false}
+  if(changed&&$('#tara').open)openTara(true);
+}
 async function openTara(keep){
-  const d=$('#tara');if(!keep){taraAll=false;taraEdit=false}const l=scans();
+  const d=$('#tara');setTimeout(scanBackfill,50);if(!keep){taraAll=false;taraEdit=false}const l=scans();
   const imgs=await Promise.all(l.map(o=>scanImg(o.id)));
   const name=o=>o.title?esc(o.title):(o.q?esc(o.q):'Bilinmeyen plak');
   const sub=o=>esc(o.artist||'');
