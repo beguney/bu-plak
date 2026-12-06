@@ -197,7 +197,7 @@ const SRCNOTE=u=>u?`<a class="srcn" href="${esc(u)}" target="_blank" rel="noopen
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
-  const ed=[['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
+  const ed=[['Baskı yılı',r.pressYear],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
   const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2]]:['',t]});
   const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
@@ -368,7 +368,7 @@ async function pick(el){
   const ok=await pickId(el.dataset.mbid);if(ok)$('#res').innerHTML='';else el.removeAttribute('aria-busy');
 }
 async function pickId(id){
-  delete draft.srcUrl;
+  delete draft.srcUrl;delete draft.pressYear;
   const msg=$('#mqMsg');msg.textContent='Baskı bilgileri alınıyor…';
   try{
     const x=await mb(`release/${encodeURIComponent(id)}?inc=artist-credits+labels+recordings+release-groups+genres+tags`);
@@ -427,7 +427,7 @@ async function aiFind(img,mode,code){
     if(!cloud.user){const {data}=await cloud.sb.auth.getSession();
       if(!(data&&data.session)){const {error}=await cloud.sb.auth.signInAnonymously();if(error)return{err:/disabled|not enabled/i.test(error.message)?'Hesapsız tanıma kapalı (Supabase\'de misafir girişi açılmalı).':'Tanıma servisine bağlanılamadı.'}}}
     const data=img?await b64(await shrink(img,1024)):'';
-    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:img?{image:data,mode,barcode:code||''}:{barcode:code}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),img?25000:50000))]);
+    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:img?{image:data,mode,barcode:code||''}:{barcode:code,mode}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),img?25000:50000))]);
     if(r.error){const st=r.error.context&&r.error.context.status;let code='',det='';try{const j=await r.error.context.json();code=j.error||'';det=j.detail||''}catch{}
       const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'Gemini\'nin ücretsiz kotası şu an dolu (dakikalık ya da günlük), biraz sonra tekrar dene':r.error.message==='timeout'?'yanıt gelmedi':/ 404 /.test(det)&&!/ (400|403|500|503) /.test(det)?'Gemini modelleri bu anahtarda açık değil':det?'Gemini hata verdi ('+det.split(' | ')[0].slice(0,140)+')':`hata ${st||''} ${code}`.trim();
       if(det)console.warn('plak-tani',det);
@@ -465,23 +465,23 @@ async function photoFind2(small,opt,msg,res){
       draft._photoBack=true;$('#pv').innerHTML=cover(draft);
       msg.textContent=`Barkod okundu (${code}). Baskı aranıyor…`;
       {const m=bcGet(code);if(m&&state.recs.some(r=>r.mbid===m)){draft.barcode=code;await pickId(m);msg.textContent='Bu barkodu daha önce eklemiştin; aynı baskıyı getirdim.';return}}
-      const list=await byBarcode(code);
-      if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
+      // ask the free database and the big archive at the same time; the first exact hit wins
+      const mbP=byBarcode(code).catch(()=>[]),arcP=aiFind(null,'arsiv',code).then(a=>a&&!a.err&&a.title?a:null).catch(()=>null);
+      const first=await new Promise(res=>{let n=2;const done=v=>{if(v)res(v);else if(--n===0)res(null)};mbP.then(l=>done(l.length?{mb:l}:null));arcP.then(x=>done(x?{arc:x}:null))});
+      if(first&&first.mb){const list=first.mb;if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       draft.barcode=code;
+      if(first&&first.arc){const ai=first.arc;
+        // exact barcode hit in the big record archive: fill at once, look for matching editions afterwards
+        ['artist','title','year','label','catno','genre'].forEach(k=>ai[k]&&setField(k,ai[k]));draft.srcUrl=ai.src_url||'https://www.discogs.com';if(ai.press_year&&ai.press_year!==ai.year)draft.pressYear=ai.press_year;
+        $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
+        msg.innerHTML=esc(`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+(ai.press_year&&ai.press_year!==ai.year?', bu baskı '+ai.press_year:'')+')':''}. `)+SRCNOTE(draft.srcUrl);
+        if(ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}
+        byFields(ai).then(l=>{if(l.length&&!(draft.mbid))showList(l.slice(0,9))}).catch(()=>{});
+        return}
       msg.textContent=`Barkod (${code}) kayıtlarda yok. İnternette aranıyor…`;
-      msg.textContent=`Barkod (${code}) kayıtlarda yok. Plak arşivinde ve internette aranıyor…`;
-      let ai=await aiFind(null,'',code);const g=ai&&ai.err?ai.err.replace(/\.$/,''):(ai&&ai.title?'':'Google\'da da bulunamadı');
+      let ai=await aiFind(null,'web',code);const g=ai&&ai.err?ai.err.replace(/\.$/,''):(ai&&ai.title?'':'Google\'da da bulunamadı');
       if(!ai||ai.err||!ai.title){msg.textContent=`Barkod (${code}): ${g}. Arka kapaktaki yazılardan tanınıyor…`;const a2=await aiFind(small,'back',code);
         if(a2&&!a2.err&&a2.title)ai=a2;else{ai={err:`${g}; arka kapaktan da tanınamadı${a2&&a2.err?' ('+a2.err.replace(/\.$/,'')+')':''}`}}}
-      if(ai&&!ai.err&&ai.source==='arsiv'&&ai.title){
-        // exact barcode hit in the big record archive
-        const list=await byFields(ai).catch(()=>[]);const hit=list.find(r=>bcMatch(r,code));
-        if(hit){showList(list.filter(r=>r!==hit).slice(0,9));await pickId(hit.id)}
-        else{['artist','title','year','label','catno','genre'].forEach(k=>ai[k]&&setField(k,ai[k]));draft.srcUrl=ai.src_url||'https://www.discogs.com';
-          if(ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}
-          if(list.length)showList(list.slice(0,9))}
-        draft.barcode=code;$('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
-        msg.innerHTML=esc(`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+')':''}. `)+(draft.srcUrl?SRCNOTE(draft.srcUrl):'');return}
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');

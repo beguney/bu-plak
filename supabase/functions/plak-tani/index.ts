@@ -76,9 +76,16 @@ async function archiveLookup(code: string) {
         if (b.length < 1_500_000) { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); cover = "data:" + (ir.headers.get("content-type") || "image/jpeg") + ";base64," + btoa(s); }
       }
     }
+    // "Yıl" means the album's original year (like 1997), the pressing year (like 2022) goes to the edition details
+    let first = "";
+    if (vinyl.master_id) {
+      const mr = await fetch(`https://api.discogs.com/masters/${vinyl.master_id}`, { headers: H }).catch(() => null);
+      if (mr && mr.ok) { const mj = await mr.json().catch(() => null); if (mj?.year) first = String(mj.year); }
+    }
+    const press = String(vinyl.year || "");
     return {
       artist: clean(artist || ""), title: rest.join(" - ").trim(), label: String(((vinyl.label as string[]) || [])[0] || ""),
-      catno: String(vinyl.catno || ""), year: String(vinyl.year || ""), barcode: code, confidence: 1, exact: true, source: "arsiv",
+      catno: String(vinyl.catno || ""), year: first || press, press_year: press, barcode: code, confidence: 1, exact: true, source: "arsiv",
       genre: String(((vinyl.style as string[]) || (vinyl.genre as string[]) || [])[0] || ""), cover,
       src_url: vinyl.uri ? "https://www.discogs.com" + String(vinyl.uri) : "", // attribution link required by the archive's API terms
     };
@@ -86,8 +93,8 @@ async function archiveLookup(code: string) {
   return null;
 }
 
-async function barcodeLookup(code: string, key: string) {
-  const a = await archiveLookup(code).catch(() => null);
+async function barcodeLookup(code: string, key: string, skipArchive = false) {
+  const a = skipArchive ? null : await archiveLookup(code).catch(() => null);
   if (a && a.title) return json(a);
   // shops usually list the 12-digit UPC; scanners often give the 13-digit EAN with a leading 0
   const vars = [...new Set([code, code.replace(/^0+/, ""), code.length === 12 ? "0" + code : ""].filter((v) => v.length >= 8))];
@@ -126,6 +133,9 @@ Deno.serve(async (req) => {
   const code = String(body.barcode || "").replace(/\D/g, "").slice(0, 14);
   const img = String(body.image || "").replace(/^data:image\/\w+;base64,/, "");
   if (!img && code.length >= 8) {
+    // "arsiv": archive only, fast; "web": skip the archive (already asked) and search the web
+    if (body.mode === "arsiv") { const a = await archiveLookup(code).catch(() => null); return json(a && a.title ? a : { miss: true }); }
+    if (body.mode === "web" && key) return barcodeLookup(code, key, true);
     if (!key) { const a = await archiveLookup(code).catch(() => null); return a && a.title ? json(a) : json({ error: "nokey" }, 500); }
     return barcodeLookup(code, key);
   }
