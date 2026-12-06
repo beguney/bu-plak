@@ -644,3 +644,57 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .acc-logo{display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0 22px}
 .acc-logo img{width:64px;height:64px;border-radius:15px;box-shadow:0 18px 34px -18px rgba(0,0,0,.45),0 0 0 1px var(--line)}
 .acc-logo b{font-size:24px;font-weight:600;letter-spacing:-.04em;color:var(--ink)}
+
+/* logo mark without the app-icon tile: dark ink on light pages, light on dark */
+.lm-w{display:none}
+:root[data-theme=dark] .lm-w{display:block}:root[data-theme=dark] .lm-k{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lm-w{display:block}:root:not([data-theme=light]) .lm-k{display:none}}
+.acc-logo img{width:66px;height:44px;border-radius:0;box-shadow:none}
+.welcome .wtop img{width:54px;height:36px}
+
+/* opening: huge record rising from the bottom, two-line greeting on the left */
+.hello{display:block;background:#1a1918;overflow:hidden;font-family:Geist,-apple-system,system-ui,sans-serif}
+.spl-spot{position:absolute;left:50%;bottom:-12vh;width:170vw;height:85vh;margin-left:-85vw;background:radial-gradient(closest-side,rgba(255,236,210,.11),transparent);pointer-events:none;opacity:0}
+.spl-top{position:absolute;top:calc(env(safe-area-inset-top) + 34px);left:28px;display:flex;align-items:center;gap:11px;opacity:0;transform:translateY(-6px)}
+.spl-mark{width:42px;height:28px}
+.spl-top span{font-size:22px;font-weight:600;letter-spacing:-.04em;color:#fff}
+.spl-hi{position:absolute;left:28px;right:24px;top:max(150px,calc(env(safe-area-inset-top) + 20vh));color:#fff;letter-spacing:-.05em;line-height:1}
+.spl-l{display:block;overflow:hidden;padding-bottom:.08em}
+.spl-a,.spl-b{display:block;font-size:clamp(44px,14.5vw,64px);transform:translateY(105%)}
+.spl-a{font-weight:300}
+.spl-b{font-weight:600}
+.spl-line{display:block;width:46px;height:2px;border-radius:1px;background:var(--accent);margin-top:20px;transform:scaleX(0);transform-origin:left}
+.hello .spl-vin{position:absolute;width:132vw;max-width:none;left:-16vw;bottom:-62vw;margin:0;opacity:0;transform:translateY(16%) scale(.96)}
+.hello .spl-vin .vdisc{animation:vspin 9s linear infinite}
+.spl-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 40%,transparent 55%,rgba(0,0,0,.5))}
+.spl-grain{position:absolute;inset:0;pointer-events:none;opacity:.09;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.hello.go .spl-spot{opacity:1;transition:opacity 1.4s var(--ease) .2s}
+.hello.go .spl-vin{opacity:1;transform:none;transition:opacity .9s var(--ease),transform 1.4s cubic-bezier(.16,1,.3,1)}
+.hello.go .spl-top{opacity:1;transform:none;transition:opacity .6s var(--ease) .25s,transform .8s var(--ease) .25s}
+.hello.go .spl-a{transform:none;transition:transform .9s cubic-bezier(.16,1,.3,1) .45s}
+.hello.go .spl-b{transform:none;transition:transform .9s cubic-bezier(.16,1,.3,1) .6s}
+.hello.go .spl-line{transform:none;transition:transform .7s var(--ease) 1s}
+.hello.out{opacity:0;transition:opacity .6s var(--ease) .1s}
+.hello.out .spl-vin{transform:translateY(10%);transition:transform .7s cubic-bezier(.5,0,.75,0)}
+.hello.out .spl-hi,.hello.out .spl-top{transform:translateY(-10px);transition:transform .6s var(--ease)}
+@media (prefers-reduced-motion:reduce){.hello .spl-vin .vdisc{animation:none}.hello *{transition-duration:.01s!important}}
+@media (orientation:landscape) and (max-height:540px){
+  .spl-hi{top:auto;bottom:22vh;left:calc(env(safe-area-inset-left) + 32px);right:auto}
+  .spl-top{left:calc(env(safe-area-inset-left) + 32px)}
+  .spl-a,.spl-b{font-size:clamp(36px,11vh,56px)}
+  .hello .spl-vin{width:118vh;left:auto;right:-18vh;bottom:-58vh}
+}
+/* big stacked lockup: mark above, wordmark below */
+.spl-top{flex-direction:column;align-items:flex-start;gap:12px;top:calc(env(safe-area-inset-top) + 40px)}
+.spl-mark{width:78px;height:52px}
+.spl-top span{font-size:26px}
+.spl-hi{top:max(220px,calc(env(safe-area-inset-top) + 27vh))}
+.acc-logo{gap:12px}
+.acc-logo img{width:84px;height:56px}
+.welcome .wtop{flex-direction:column;gap:12px}
+.welcome .wtop img{width:78px;height:52px}
+@media (orientation:landscape) and (max-height:540px){.spl-mark{width:60px;height:40px}.spl-top span{font-size:22px}.welcome .wtop img{width:54px;height:36px}}
+.welcome .wart{padding:20px 0}
+.welcome .vin{width:min(70vw,300px,31vh)}
+.welcome .wtop{gap:10px}
+.welcome .wtop .hname{font-size:24px}

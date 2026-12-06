@@ -614,7 +614,7 @@ function closeFriendShelf(){state.friend=null;render()}
 const OAUTH={google:{t:'Google ile devam et',i:'<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>'},};
 function oauthBtns(){const ps=(CFG.oauth||[]).filter(p=>OAUTH[p]);if(!ps.length)return'';return`<div class="oauth">${ps.map(p=>`<button type="button" class="obtn ${p}" data-oauth="${p}">${OAUTH[p].i}<span>${OAUTH[p].t}</span></button>`).join('')}<div class="or"><span>ya da e-postayla</span></div></div>`}
 async function oauth(p){try{const {error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)throw error}catch(e){const m=$('#amsg');if(m)m.textContent='Giriş başlatılamadı: '+(e.message||e)}}
-const ACCLOGO='<div class="acc-logo"><img src="icon-512-v4.png" alt="" width="64" height="64"><b>BuPlak</b></div>';
+const ACCLOGO='<div class="acc-logo"><img class="lm-k" src="logo-mark-k.png" alt="" width="66" height="44"><img class="lm-w" src="logo-mark-w.png" alt="" width="66" height="44"><b>BuPlak</b></div>';
 function openAccount(mode){
   const f=$('#acct');
   if(!cloudOn()){f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Hesap</span><span style="width:44px"></span></div><div class="scroll"><div class="empty" style="padding-top:40px"><h2>Henüz bağlı değil</h2><p>Arkadaş özelliği kuruluyor. Kurulum bitince burada giriş yapabileceksin.</p></div></div>`;f.showModal();return}
@@ -1129,14 +1129,14 @@ async function greetName(){
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
-  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoşgeldin</span><b class="l2"></b></div></div>';
+  h.innerHTML='<div class="spl-spot"></div><div class="spl-top"><img class="spl-mark" src="logo-mark-w.png" alt="" width="46" height="31"><span>BuPlak</span></div><div class="spl-hi"><span class="spl-l"><span class="spl-a">Hoşgeldin</span></span><span class="spl-l"><b class="spl-b l2"></b></span><i class="spl-line"></i></div><div class="vin spl-vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="spl-vig"></div><div class="spl-grain"></div>';
   document.body.appendChild(h);
   const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
-  const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.hhi span').textContent='Hoşgeldin,'}
+  const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.spl-a').textContent='Hoşgeldin,'}else l2.parentNode.remove();
   try{await Promise.race([Promise.all([document.fonts.load('600 30px Geist'),document.fonts.load('400 30px Geist')]),new Promise(r=>setTimeout(r,700))])}catch{}
   requestAnimationFrame(()=>h.classList.add('go'));
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
-  h.addEventListener('click',end);setTimeout(end,2900);
+  h.addEventListener('click',end);setTimeout(end,3200);
 }
 /* ---------- boot ---------- */
 render();
