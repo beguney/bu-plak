@@ -83,10 +83,32 @@ async function archiveLookup(code: string) {
       if (mr && mr.ok) { const mj = await mr.json().catch(() => null); if (mj?.year) first = String(mj.year); }
     }
     const press = String(vinyl.year || "");
+    // full release: track list, country, format
+    let color = "", released = "", relNotes = "", labelAll = "", genres = "";
+    let tracks = "", country = String(vinyl.country || ""), format = String(((vinyl.format as string[]) || []).slice(0, 3).join(", "));
+    if (vinyl.id) {
+      const rr = await fetch(`https://api.discogs.com/releases/${vinyl.id}`, { headers: H }).catch(() => null);
+      if (rr && rr.ok) {
+        const rj = await rr.json().catch(() => null);
+        const tl = ((rj?.tracklist || []) as { position?: string; title?: string; type_?: string }[]).filter((x) => (x.type_ || "track") === "track" && x.title);
+        tracks = tl.map((x) => `${x.position || ""}  ${x.title}`.trim()).join("\n");
+        if (rj?.country) country = String(rj.country);
+        const f0 = (rj?.formats || [])[0] || {};
+        const desc = [f0.name === "Vinyl" ? "" : f0.name, ...((f0.descriptions || []) as string[])].filter(Boolean);
+        if (desc.length) format = desc.join(", ");
+        color = String(f0.text || "");
+        released = String(rj?.released || "");
+        relNotes = String(rj?.notes || "").replace(/\s+/g, " ").trim().slice(0, 600);
+        const labs = [...new Set(((rj?.labels || []) as { name?: string }[]).map((l) => clean(String(l.name || ""))).filter(Boolean))];
+        if (labs.length) labelAll = labs.slice(0, 3).join(" / ");
+        const g = [...((rj?.genres || []) as string[]), ...((rj?.styles || []) as string[])];
+        if (g.length) genres = [...new Set(g)].slice(0, 4).join(", ");
+      }
+    }
     return {
-      artist: clean(artist || ""), title: rest.join(" - ").trim(), label: String(((vinyl.label as string[]) || [])[0] || ""),
-      catno: String(vinyl.catno || ""), year: first || press, press_year: press, barcode: code, confidence: 1, exact: true, source: "arsiv",
-      genre: String(((vinyl.style as string[]) || (vinyl.genre as string[]) || [])[0] || ""), cover,
+      artist: clean(artist || ""), title: rest.join(" - ").trim(), label: labelAll || String(((vinyl.label as string[]) || [])[0] || ""),
+      catno: String(vinyl.catno || ""), year: first || press, press_year: press, tracks, country, format, color, released, rel_notes: relNotes, barcode: code, confidence: 1, exact: true, source: "arsiv",
+      genre: genres || String(((vinyl.style as string[]) || (vinyl.genre as string[]) || [])[0] || ""), cover,
       src_url: vinyl.uri ? "https://www.discogs.com" + String(vinyl.uri) : "", // attribution link required by the archive's API terms
     };
   }
