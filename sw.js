@@ -1,5 +1,5 @@
-const V='plak-v70';
-const CORE=['./','index.html','style.css','app.js','config.js','vendor/supabase.js','manifest.webmanifest','icon-192-v5.png','icon-512-v5.png','apple-touch-icon-v5.png','logo-mark-w-v5.png','logo-mark-k-v5.png'];
+const V='plak-v71';
+const CORE=['./','index.html','style.css','app.js','config.js','vendor/supabase.js','manifest.webmanifest','icon-192-v5.png','icon-512-v5.png','apple-touch-icon-v5.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
