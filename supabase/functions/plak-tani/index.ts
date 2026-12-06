@@ -12,10 +12,10 @@ const json = (b: unknown, s = 200) =>
 const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[])];
 
 // Calls models in order; keeps every model's error so the app can show the real reason.
-async function gemini(key: string, payload: Record<string, unknown>, parse: (t: string) => unknown) {
+async function gemini(key: string, payload: Record<string, unknown>, parse: (t: string) => unknown, models = MODELS) {
   const errs: string[] = [];
   let limit = false;
-  for (const m of MODELS) {
+  for (const m of models) {
     let r: Response;
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -32,7 +32,7 @@ async function gemini(key: string, payload: Record<string, unknown>, parse: (t: 
     const j = await r.json();
     const t = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
     try { const o = parse(t); if (o) return { ok: o }; } catch { /* fallthrough */ }
-    errs.push(`${m}: cevap okunamadı`);
+    errs.push(`${m}: bulamadı`);
   }
   console.log("plak-tani errors", errs);
   const keyBad = errs.some((e) => / (400|403) .*(API key|PERMISSION)/i.test(e));
@@ -53,15 +53,20 @@ const parseJson = (t: string) => { const m = t.match(/\{[\s\S]*\}/); return m ? 
 
 // barcode → release, using Gemini with Google Search grounding
 async function barcodeLookup(code: string, key: string) {
-  const prompt = `Find the music release (vinyl record, CD or cassette) with the barcode / UPC / EAN "${code}". Search the web.
+  // shops usually list the 12-digit UPC; scanners often give the 13-digit EAN with a leading 0
+  const vars = [...new Set([code, code.replace(/^0+/, ""), code.length === 12 ? "0" + code : ""].filter((v) => v.length >= 8))];
+  const prompt = `Find the music release (vinyl LP, CD or cassette) whose barcode (UPC / EAN) is ${vars.map((v) => `"${v}"`).join(" or ")}.
+Search the web for the number itself (record shops, eBay, Amazon, label sites list it) and read which artist and album it belongs to.
 Reply ONLY with JSON: {"artist":string,"title":string,"label":string,"catno":string,"year":string,"barcode":"${code}","confidence":number}
-Use "" when unsure. confidence 0-1. Keep original spelling.`;
+Use "" when not found. confidence 0-1. Keep original spelling.`;
   const contents = [{ parts: [{ text: prompt }] }];
-  const parse = (t: string) => { const o = parseJson(t); return o ? pick(o) : null; };
-  let g = await gemini(key, { contents, tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }, parse);
-  // grounding unavailable on this key/model → ask the model's own knowledge
-  if (!g.ok && !g.limit) g = await gemini(key, { contents, generationConfig: { temperature: 0 } }, parse);
-  return g.ok ? json(g.ok) : fail(g);
+  // empty answer = not found by this model → try the next one
+  const parse = (t: string) => { const o = parseJson(t); const p = o ? pick(o) : null; return p && p.title ? p : null; };
+  const strong = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[])];
+  let g = await gemini(key, { contents, tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }, parse, strong);
+  // grounding unavailable on this key → model's own knowledge
+  if (!g.ok && !g.limit && !/ 200 |bulamadı/.test(g.detail || "")) g = await gemini(key, { contents, generationConfig: { temperature: 0 } }, parse, strong);
+  return g.ok ? json(g.ok) : g.detail && /bulamadı/.test(g.detail) && !g.limit ? json({ artist: "", title: "", detail: g.detail }) : fail(g);
 }
 
 Deno.serve(async (req) => {
