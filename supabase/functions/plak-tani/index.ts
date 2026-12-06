@@ -1,5 +1,5 @@
 // BuPlak: plak kapağı / etiket fotoğrafından sanatçı ve albümü tanır (Google Gemini, ücretsiz katman).
-// Gizli anahtar: Supabase > Edge Functions > Secrets > GEMINI_API_KEY (deploy: GitHub Action)
+// Gizli anahtar: Supabase > Edge Functions > Secrets > GEMINI_API_KEY (GitHub Action kurar)
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

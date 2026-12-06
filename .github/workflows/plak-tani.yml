@@ -20,10 +20,10 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         if: env.GEMINI_API_KEY != '' && env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF"
+        run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF" --yes
       - name: plak-tani fonksiyonunu kur
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
+        run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
       - name: Token eksik
         if: env.SUPABASE_ACCESS_TOKEN == ''
         run: echo "SUPABASE_ACCESS_TOKEN secret eklenmemiş, fonksiyon kurulmadı." && exit 1
