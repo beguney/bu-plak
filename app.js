@@ -579,7 +579,7 @@ function act(a){
   closePop();
   if(a==='mine'){closeFriendShelf();return}
   if(a==='acct'){if(cloud.user&&cloud.profile)loadFriends().then(()=>openAccount()).catch(()=>openAccount());else openAccount();return}
-  if(a==='add')openForm();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
+  if(a==='add')openForm();else if(a==='motion')toggleMotion();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
 }
 menuBtn.onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden;menuBtn.setAttribute('aria-expanded',String(!pop.hidden))};
 document.addEventListener('click',e=>{
@@ -624,6 +624,49 @@ for(const d of document.querySelectorAll('dialog.sheet')){
   });
 }
 
+/* ---------- tilt the phone, the sleeves turn ---------- */
+const motion={on:false,got:false,base:null,ty:0,tx:0,y:0,x:0,raf:0};
+const mPref=()=>{try{return localStorage.getItem('plak-motion')||''}catch{return''}};
+const mSet=v=>{try{localStorage.setItem('plak-motion',v)}catch{}};
+const needPerm=()=>typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
+function onOrient(e){
+  if(e.gamma==null)return;motion.got=true;
+  const land=Math.abs((screen.orientation&&screen.orientation.angle)||window.orientation||0)===90;
+  const g=land?e.beta:e.gamma, b=land?e.gamma:e.beta;
+  if(motion.base===null)motion.base={g,b};
+  motion.base.g+=(g-motion.base.g)*.004;motion.base.b+=(b-motion.base.b)*.004; // slow re-centre
+  const cl=(v,m)=>Math.max(-m,Math.min(m,v));
+  motion.ty=cl((g-motion.base.g)*1.7,62);motion.tx=cl(-(b-motion.base.b)*.5,10);
+}
+function mLoop(){
+  motion.y+=(motion.ty-motion.y)*.12;motion.x+=(motion.tx-motion.x)*.12;
+  const c=$('#crate');if(c){c.style.setProperty('--gy',motion.y.toFixed(2)+'deg');c.style.setProperty('--gx',motion.x.toFixed(2)+'deg')}
+  motion.raf=motion.on?requestAnimationFrame(mLoop):0;
+}
+function startMotion(){if(motion.on)return;motion.on=true;motion.base=null;addEventListener('deviceorientation',onOrient);if(!motion.raf)motion.raf=requestAnimationFrame(mLoop);mChip();mMenu()}
+function stopMotion(){motion.on=false;removeEventListener('deviceorientation',onOrient);motion.ty=motion.tx=0;motion.y=motion.x=0;const c=$('#crate');if(c){c.style.removeProperty('--gy');c.style.removeProperty('--gx')}mChip();mMenu()}
+async function askMotion(){
+  if(needPerm()){try{const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){mSet('off');stopMotion();toast('Hareket izni verilmedi. Ayarlardan açabilirsin.');return false}}catch{return false}}
+  mSet('on');startMotion();return true;
+}
+function toggleMotion(){$('#pop').hidden=true;if(motion.on){mSet('off');stopMotion();toast('Eğince çevirme kapandı')}else askMotion().then(ok=>ok&&toast('Telefonu sağa sola eğ, plak dönsün'))}
+function mMenu(){const s=$('#motionSt');if(s)s.textContent=motion.on?'Açık':'Kapalı'}
+function mChip(){
+  let c=$('#mchip');const show=!motion.on&&!mPref()&&state.recs.length>0&&'DeviceOrientationEvent' in window&&matchMedia('(pointer:coarse)').matches;
+  if(!show){if(c)c.remove();return}
+  if(c)return;c=document.createElement('div');c.id='mchip';c.className='mchip';
+  c.innerHTML='<span>Telefonu eğince plaklar dönsün mü?</span><button type="button" data-m="on">Aç</button><button type="button" data-m="off" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button>';
+  c.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='on')askMotion();else{mSet('off');mChip()}});
+  document.body.appendChild(c);
+}
+function initMotion(){
+  mMenu();
+  if(mPref()==='on'){
+    startMotion();
+    // iOS may need the permission call again from a tap; do it silently on the first touch if no events arrive
+    if(needPerm())addEventListener('pointerdown',function once(){setTimeout(()=>{if(!motion.got)DeviceOrientationEvent.requestPermission().catch(()=>{})},0);removeEventListener('pointerdown',once)},{once:true});
+  }else setTimeout(mChip,2500);
+}
 /* ---------- greeting ---------- */
 let greeted=false;
 async function greetName(){
@@ -657,6 +700,7 @@ render();
   let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
   if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
   if($('#welcome').classList.contains('gone'))greet();
+  initMotion();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }

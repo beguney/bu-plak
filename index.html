@@ -36,6 +36,7 @@
           <hr>
           <button type="button" data-act="backup">Yedek al<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
           <button type="button" data-act="restore">Yedekten geri yükle<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+          <button type="button" data-act="motion" id="motionItem">Eğince çevir<span class="mst" id="motionSt"></span></button>
           <button type="button" data-act="imp">CSV içe aktar<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>
         </div></div>
     </div>
@@ -63,8 +64,8 @@
 <input type="file" id="csv" accept=".csv,text/csv" hidden>
 <input type="file" id="bak" accept=".json,application/json" hidden>
 <div class="toast" id="toast" role="status"></div>
-<script src="config.js?v=19"></script>
+<script src="config.js?v=20"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
