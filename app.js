@@ -869,7 +869,7 @@ async function openCam(){
     else cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
     const v=d.querySelector('video');v.muted=true;v.setAttribute('playsinline','');v.srcObject=cam.stream;await v.play().catch(()=>{});
     camLive();camSteady();
-  }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');$('#snap')&&$('#snap').click()}
+  }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');pickPhoto(cam.mode)}
 }
 function camHint(){const h=$('#chint');if(h)h.textContent=cam.mode==='barcode'?'Barkodu çerçeveye getir':cam.mode==='label'?'Plağın ortasındaki etiketi çek':'Ön kapağı çerçeveye sığdır'}
 function grabFrame(max){
@@ -913,6 +913,11 @@ function camSteady(){
     if(cam.steady>=need){clearInterval(cam.st);f.classList.add('hit');camShot()}
   },160);
 }
+// photo library (no capture attribute, so iPhone offers Photos instead of the camera)
+function pickPhoto(mode){let i=$('#pickLib');if(!i){i=document.createElement('input');i.type='file';i.accept='image/*';i.id='pickLib';i.hidden=true;document.body.appendChild(i);
+  i.addEventListener('change',async()=>{const f=i.files&&i.files[0];const m=i.dataset.m;i.value='';if(!f)return;
+    if(m==='label'){draft._labelImg=await shrink(f,700).catch(()=>null);return photoFind(f,{noCover:true})}return photoFind(f)})}
+  i.dataset.m=mode||'cover';i.click()}
 async function camShot(){
   const d=$('#camd');const c=grabFrame(2000);if(!c)return;d.classList.add('flash');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));const mode=cam.mode;closeCam();
   const f=new File([blob],'foto.jpg',{type:'image/jpeg'});
@@ -931,7 +936,7 @@ document.addEventListener('click',async e=>{
   const m=e.target.closest('[data-m]');if(m){cam.mode=m.dataset.m;d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b===m));d.querySelector('.cframe').className='cframe '+cam.mode;cam.steady=0;cam.armed=false;cam.t0=Date.now();camHint();buzz();return}
   const b=e.target.closest('[data-c]');if(!b)return;
   if(b.dataset.c==='close'){closeCam();return}
-  if(b.dataset.c==='lib'){closeCam();$('#snap')&&$('#snap').click();return}
+  if(b.dataset.c==='lib'){closeCam();pickPhoto(cam.mode);return}
   if(b.dataset.c==='shot'){clearInterval(cam.st);return camShot()}
   if(b.dataset.c==='auto'){cam.auto=!cam.auto;try{localStorage.setItem('plak-auto',cam.auto?'on':'off')}catch{}b.setAttribute('aria-pressed',cam.auto);cam.steady=0;camHint();buzz();toast(cam.auto?'Otomatik çekim açık':'Otomatik çekim kapalı')}
 },true);

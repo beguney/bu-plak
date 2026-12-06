@@ -24,3 +24,6 @@ jobs:
       - name: plak-tani fonksiyonunu kur
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
+      - name: Token eksik
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "SUPABASE_ACCESS_TOKEN secret eklenmemiş, fonksiyon kurulmadı." && exit 1
