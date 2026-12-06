@@ -57,11 +57,12 @@ async function barcodeLookup(code: string, key: string) {
   const vars = [...new Set([code, code.replace(/^0+/, ""), code.length === 12 ? "0" + code : ""].filter((v) => v.length >= 8))];
   const prompt = `Find the music release (vinyl LP, CD or cassette) whose barcode (UPC / EAN) is ${vars.map((v) => `"${v}"`).join(" or ")}.
 Search the web for the number itself (record shops, eBay, Amazon, label sites list it) and read which artist and album it belongs to.
-Reply ONLY with JSON: {"artist":string,"title":string,"label":string,"catno":string,"year":string,"barcode":"${code}","confidence":number}
-Use "" when not found. confidence 0-1. Keep original spelling.`;
+Only answer if a page you found shows exactly this number next to the release. Never guess from the label prefix or from similar numbers: different albums of the same label share prefixes.
+Reply ONLY with JSON: {"artist":string,"title":string,"label":string,"catno":string,"year":string,"barcode":"${code}","exact":boolean,"confidence":number}
+exact = true only if you saw this exact number on a page about that release. Use "" and exact=false when not found. Keep original spelling.`;
   const contents = [{ parts: [{ text: prompt }] }];
   // empty answer = not found by this model → try the next one
-  const parse = (t: string) => { const o = parseJson(t); const p = o ? pick(o) : null; return p && p.title ? p : null; };
+  const parse = (t: string) => { const o = parseJson(t); const p = o && o.exact !== false ? pick(o) : null; return p && p.title ? p : null; };
   const strong = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[])];
   let g = await gemini(key, { contents, tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }, parse, strong);
   // grounding unavailable on this key → model's own knowledge
@@ -91,7 +92,7 @@ Deno.serve(async (req) => {
   const img = String(body.image || "").replace(/^data:image\/\w+;base64,/, "");
   if (!img && code.length >= 8) return barcodeLookup(code, key);
   if (!img || img.length > 2_800_000) return json({ error: "image" }, 400);
-  const hint = (code ? `The barcode printed on it is ${code}. ` : "") + (body.mode === "label" ? "This photo is most likely the centre label of the disc." : body.mode === "back" ? "This photo is most likely the back cover." : "This photo is most likely the front cover.");
+  const hint = (code ? `A barcode (${code}) is printed on it; do NOT identify the album from that number, only from the visible text and artwork. ` : "") + (body.mode === "label" ? "This photo is most likely the centre label of the disc." : body.mode === "back" ? "This photo is most likely the back cover." : "This photo is most likely the front cover.");
 
   const g = await gemini(key, {
     contents: [{ parts: [{ text: PROMPT + "\n" + hint }, { inline_data: { mime_type: "image/jpeg", data: img } }] }],

@@ -293,6 +293,7 @@ $('#frm').addEventListener('submit',async e=>{
     if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
+    if(rec.barcode&&rec.mbid)bcSet(rec.barcode,rec.mbid);
     if(_scan)scanSet(_scan,{st:rec.want?'istek':'eklendi',rid:rec.id,title:rec.title,artist:rec.artist,mbid:rec.mbid||''});sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
   }catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 });
@@ -327,6 +328,12 @@ async function search(){
     showList(list);
   }catch(err){msg.textContent=err.message||'Arama yapılamadı.'}
 }
+// barcodes the user confirmed by saving a record: repeat scans need no lookup
+const bcKey=c=>String(c||'').replace(/\D/g,'').replace(/^0+/,'');
+function bcGet(c){try{return (JSON.parse(localStorage.getItem('plak-bc')||'{}'))[bcKey(c)]||''}catch{return''}}
+function bcSet(c,mbid){try{const m=JSON.parse(localStorage.getItem('plak-bc')||'{}');m[bcKey(c)]=mbid;localStorage.setItem('plak-bc',JSON.stringify(m))}catch{}}
+// a release really is this barcode only if its barcode or catalogue number says so
+function bcMatch(r,code){const k=bcKey(code),cn=k.slice(0,-1);return bcKey(r.barcode)===k||(r['label-info']||[]).some(li=>bcKey(li['catalog-number'])===cn&&cn.length>=8)}
 async function byBarcode(code){
   const j=await mb('release?limit=25&query='+encodeURIComponent('barcode:'+code));
   let l=j.releases||[];
@@ -373,7 +380,7 @@ async function pickId(id){
     setField('format',fm.length?(x.media.length>1?x.media.length+'×':'')+fm.join(', '):'');
     const g=[...(x.genres||[]),...(rg.genres||[])].sort((a,b)=>(b.count||0)-(a.count||0))[0];
     if(g)setField('genre',g.name.replace(/\b\w/g,c=>c.toUpperCase()));
-    draft.barcode=x.barcode||draft.barcode||'';draft.mbid=id;
+    draft.barcode=draft._scanCode||x.barcode||draft.barcode||'';draft.mbid=id;
     const tracks=(x.media||[]).flatMap(m=>(m.tracks||[]).map(t=>`${t.number||t.position}  ${t.title}`));
     if(tracks.length)setField('tracks',tracks.join('\n'));
     msg.textContent='Bilgiler dolduruldu. Kapak yükleniyor…';
@@ -450,9 +457,11 @@ async function photoFind2(small,opt,msg,res){
   try{
     msg.textContent='Barkod aranıyor…';
     const code=await readBarcode(small).catch(()=>'');
+    draft._scanCode=code||'';
     if(code){
       draft._photoBack=true;$('#pv').innerHTML=cover(draft);
       msg.textContent=`Barkod okundu (${code}). Baskı aranıyor…`;
+      {const m=bcGet(code);if(m){draft.barcode=code;await pickId(m);msg.textContent='Bu barkodu daha önce eklemiştin; aynı baskıyı getirdim.';return}}
       const list=await byBarcode(code);
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       draft.barcode=code;
@@ -464,10 +473,11 @@ async function photoFind2(small,opt,msg,res){
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
-        if(list.length&&sure(ai,list)){showList(list.slice(1,10));await pickId(list[0].id);draft.barcode=code;msg.textContent=`Barkod kayıtlarda yoktu; ${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı. Baskın farklıysa aşağıdan seç.`;return}
-        if(list.length){showList(list.slice(0,10));msg.textContent=`Barkod kayıtlarda yoktu; ${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama emin değilim. Seninkine dokun.`;return}
-        ['artist','title','year'].forEach(k=>ai[k]&&setField(k,ai[k]));
-        msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı yok. Bilgileri forma yazdım; ön kapağı da çekersen kapağı bulmayı denerim.`;return;
+        const hit=list.find(r=>bcMatch(r,code));
+        if(hit){showList(list.filter(r=>r!==hit).slice(0,9));await pickId(hit.id);draft.barcode=code;msg.textContent=`Barkod ${ai.artist?ai.artist+' · ':''}${ai.title} baskısıyla eşleşti. Baskın farklıysa aşağıdan seç.`;return}
+        // AI guesses are never filled in by themselves: the barcode did not match any printed edition
+        if(list.length){showList(list.slice(0,10));msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama barkod bu baskılarla eşleşmedi, emin değilim. Seninkiyse dokun; değilse ön kapağı çek.`;return}
+        msg.textContent=`İnternete göre ${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama doğrulayamadım. Doğruysa yukarıdan ara; değilse ön kapağı çek.`;return;
       }
       $('#mq').value=code;msg.textContent=`Barkod (${code}) kayıtlarda yok. ${ai&&ai.err?ai.err.charAt(0).toUpperCase()+ai.err.slice(1)+'. ':''}Şimdi ön kapağı çek, kapaktan tanıyayım.`;return;
     }
