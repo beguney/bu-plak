@@ -2,7 +2,7 @@
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={recs:[],view:(localStorage.getItem('plak-view')==='grid'?'grid':'crate'),q:'',genre:'',sort:'added',list:(localStorage.getItem('plak-list')==='want'?'want':'raf')};
+const state={recs:[],view:'crate',q:'',genre:'',sort:'added',list:'raf'};
 const urls=new Map(); // record id -> object URL of its stored cover
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
@@ -98,12 +98,14 @@ function render(){
   }
 }
 let lastOn=null,tiltQ=0,geo=null;
+addEventListener('resize',()=>{geo=null;qTilt()});addEventListener('orientationchange',()=>setTimeout(()=>{geo=null;qTilt()},300));
 function qTilt(){if(!tiltQ)tiltQ=requestAnimationFrame(()=>{tiltQ=0;tilt()})}
 function tilt(){
   const c=$('#crate');if(!c)return;
   const items=c.querySelectorAll('.sl');
   // read layout once (positions don't change while scrolling), then only write
-  if(!geo||geo.c!==c||geo.n!==items.length||geo.cw!==c.clientWidth){geo={c,n:items.length,cw:c.clientWidth,p:[...items].map(s=>[s.offsetLeft,s.offsetWidth]),last:[]}}
+  const w0=items[0]?items[0].offsetWidth:0;
+  if(!geo||geo.c!==c||geo.n!==items.length||geo.cw!==c.clientWidth||geo.w0!==w0){geo={c,n:items.length,cw:c.clientWidth,w0,p:[...items].map(s=>[s.offsetLeft,s.offsetWidth]),last:[]}}
   const mid=c.scrollLeft+geo.cw/2;let best=null,bd=1e9;
   items.forEach((s,i)=>{
     const [l,w]=geo.p[i],gap=w*.16,d=(l+w/2-mid)/gap,ad=Math.abs(d);
@@ -240,7 +242,7 @@ $('#frm').addEventListener('submit',async e=>{
     if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
-    if(state.list!==(rec.want?'want':'raf')){state.list=rec.want?'want':'raf';try{localStorage.setItem('plak-list',state.list)}catch{}}sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
+    sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
   }catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 });
 function shrink(file,max){return new Promise((res,rej)=>{const i=new Image();const u=URL.createObjectURL(file);i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Görsel işlenemedi')),'image/jpeg',.86)};i.onerror=()=>rej(new Error('Görsel açılamadı'));i.src=u})}
@@ -646,7 +648,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(state.view!=='crate'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
 $('#addBtn').onclick=()=>{buzz();openForm();if(camSupported())setTimeout(openCam,60)};
-$('#homeBtn').onclick=()=>{buzz();if(state.friend){act('mine');return}const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
+$('#homeBtn').onclick=()=>{buzz();if(state.friend){act('mine');return}state.list='raf';state.view='crate';const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
 $('#frBtn').onclick=()=>{buzz();act('acct')};
 $('#meBtn').onclick=()=>{buzz();act('me')};
 function navPaint(){const sr=$('#sr'),s=sr&&sr.classList.contains('on');const on=s?'search':state.friend?'friends':'home';document.querySelectorAll('#nav [data-n]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.n===on))}
@@ -925,10 +927,10 @@ async function greetName(){
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
-  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><span class="vt">BuPlak</span><span class="vs">A</span><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoş geldin</span><b class="l2"></b></div></div>';
+  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><span class="vt">BuPlak</span><span class="vs">A</span><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoşgeldin</span><b class="l2"></b></div></div>';
   document.body.appendChild(h);
   const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
-  const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.hhi span').textContent='Hoş geldin,'}
+  const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.hhi span').textContent='Hoşgeldin,'}
   try{await Promise.race([Promise.all([document.fonts.load('600 30px Geist'),document.fonts.load('400 30px Geist')]),new Promise(r=>setTimeout(r,700))])}catch{}
   requestAnimationFrame(()=>h.classList.add('go'));
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
