@@ -639,3 +639,8 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .tlr.tswr .tli{position:relative;z-index:1;background:var(--bg);transition:transform .25s cubic-bezier(.2,.8,.2,1);touch-action:pan-y;padding-left:20px;padding-right:20px}
 .tswd{position:absolute;right:0;top:0;bottom:0;width:80px;border:0;background:var(--red);color:#fff;font:600 14px var(--font,inherit);display:flex;align-items:center;justify-content:flex-end;padding-right:22px}
 .tlr.far .tswd{width:100%}
+
+/* BuPlak logo on the sign-up / sign-in sheet */
+.acc-logo{display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0 22px}
+.acc-logo img{width:64px;height:64px;border-radius:15px;box-shadow:0 18px 34px -18px rgba(0,0,0,.45),0 0 0 1px var(--line)}
+.acc-logo b{font-size:24px;font-weight:600;letter-spacing:-.04em;color:var(--ink)}
