@@ -292,7 +292,8 @@ dialog[open] .disc{transform:translateX(32%) rotate(40deg)}
 .lists button{display:flex;align-items:baseline;gap:6px;height:34px;padding:0 2px;background:none;border:0;font:inherit;color:var(--mute);font-weight:500;letter-spacing:-.01em;position:relative}
 .lists button i{font-style:normal;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
 .lists button[aria-pressed=true]{color:var(--ink)}
-.lists button[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:1px;background:var(--accent)}
+.lists button span{position:relative}
+.lists button[aria-pressed=true] span::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:2px;border-radius:1px;background:var(--accent)}
 .where{display:flex;margin:4px 20px 6px;padding:3px;border-radius:12px;background:var(--fill)}
 .where label{flex:1;position:relative}
 .where input{position:absolute;opacity:0;pointer-events:none}

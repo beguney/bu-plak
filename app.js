@@ -1,5 +1,6 @@
 'use strict';
 {
+const VN={crate:'Yan yana',dig:'Kasa',grid:'Izgara'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state={recs:[],view:'crate',q:'',genre:'',sort:'added',list:'raf'};
@@ -39,7 +40,8 @@ const I={
   down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   crate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6.5 7 8v11l-4-1.5zM9 7l6-1.5v13L9 20zM17 5.5 21 7v11l-4 1.5z"/></svg>',
-  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>',
+  dig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4.5h10M6 7h12"/><rect x="4.5" y="9.5" width="15" height="10.5" rx="1"/></svg>',
+grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>',
   moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>'
 };
@@ -64,7 +66,7 @@ function filtered(){
   return a.sort((x,y)=>k==='added'?(y.added||0)-(x.added||0):k==='year'?(Number(x.year)||9999)-(Number(y.year)||9999):String(x[k]||'').localeCompare(String(y[k]||''),'tr'));
 }
 function chrome(){
-  $('#viewBtn').innerHTML=state.view==='dig'?I.grid:I.crate;$('#viewBtn').setAttribute('aria-label',state.view==='crate'?'Kasa görünümü':state.view==='dig'?'Izgara görünümü':'Yan yana görünüm');
+  $('#viewBtn').innerHTML=I[state.view]||I.crate;$('#viewBtn').setAttribute('aria-label','Görünüm: '+VN[state.view]+'. Değiştirmek için dokun');
   const dark=isDark();$('#themeBtn').innerHTML=dark?I.sun:I.moon;
   document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-checked',b.dataset.sort===state.sort));
 }
@@ -72,7 +74,7 @@ function render(){
   chrome();navPaint();
   const v=$('#view'),a=filtered(),foot=$('#foot');
   const who=$('#who');who.hidden=!state.friend;if(state.friend)who.innerHTML=`<span>@${esc(state.friend.username)} rafı · ${state.friend.recs.length} plak</span><button type="button" data-act="mine">Rafıma dön</button>`;
-  {const L=$('#lists'),all=cur(),nw=all.filter(r=>r.want).length;L.innerHTML=`<button type="button" data-list="raf" aria-pressed="${state.list==='raf'}">Koleksiyon<i>${all.length-nw}</i></button><button type="button" data-list="want" aria-pressed="${state.list==='want'}">İstiyorum<i>${nw}</i></button>`;L.hidden=!all.length}
+  {const L=$('#lists'),all=cur(),nw=all.filter(r=>r.want).length;L.innerHTML=`<button type="button" data-list="raf" aria-pressed="${state.list==='raf'}"><span>Koleksiyon</span><i>${all.length-nw}</i></button><button type="button" data-list="want" aria-pressed="${state.list==='want'}"><span>İstiyorum</span><i>${nw}</i></button>`;L.hidden=!all.length}
   if(state.list==='want'&&!listRecs().length){foot.textContent='';v.innerHTML=state.friend?'<div class="empty"><h2>İstek listesi boş</h2><p>Arkadaşın henüz bir plak istememiş.</p></div>':`<div class="empty"><h2>İstek listen boş</h2><p>Aradığın ama henüz sende olmayan plakları buraya ekle. Arkadaşların da görebilir.</p><button class="pbtn" type="button" data-act="add">${I.plus}Plak ekle</button></div>`;return}
   if(!listRecs().length){
     if(state.friend){foot.textContent='';v.innerHTML='<div class="empty"><h2>Bu raf boş</h2><p>Arkadaşın henüz plak eklememiş.</p></div>';return}
@@ -85,7 +87,7 @@ function render(){
     const showSec=!state.q&&!state.filt&&state.list==='raf';
     v.classList.toggle('home',showSec);
     const filt=state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'';
-    v.innerHTML=filt+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i></button>`).join('')}</div><div class="dbin"><i></i></div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
+    v.innerHTML=filt+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
     dig.n=a.length;dig.recs=a;dig.c=Math.min(dig.c||0,a.length-1);dig.last=-1;digPaint(true);digBind();return;
   }
   if(state.view==='crate'){
@@ -135,8 +137,8 @@ function digBind(){
   const D=$('#dig');if(!D||D._b)return;D._b=1;
   let sy=0,sx=0,sc=0,st=0,drag=false,moved=false,vel=0,ly=0,lt=0;
   D.addEventListener('pointerdown',e=>{cancelAnimationFrame(dig.anim);drag=true;moved=false;sy=ly=e.clientY;sx=e.clientX;sc=dig.c;st=lt=performance.now();vel=0});
-  D.addEventListener('pointermove',e=>{if(!drag)return;const dy=sy-e.clientY,dx=sx-e.clientX;if(!moved&&Math.abs(dy)<6&&Math.abs(dx)<6)return;if(!moved){moved=true;try{D.setPointerCapture(e.pointerId)}catch{}}
-    const d=Math.abs(dy)>=Math.abs(dx)?dy:dx;const now=performance.now();vel=(ly-e.clientY)/Math.max(1,now-lt);ly=e.clientY;lt=now;
+  D.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-sy,dx=sx-e.clientX;if(!moved&&Math.abs(dy)<6&&Math.abs(dx)<6)return;if(!moved){moved=true;try{D.setPointerCapture(e.pointerId)}catch{}}
+    const d=Math.abs(dy)>=Math.abs(dx)?dy:dx;const now=performance.now();vel=(e.clientY-ly)/Math.max(1,now-lt);ly=e.clientY;lt=now;
     dig.c=Math.max(-.3,Math.min(dig.n-.7,sc+d/(D.clientHeight*.32)));digQ()});
   const up=e=>{if(!drag)return;drag=false;if(!moved)return;const fl=Math.abs(vel)>.5?Math.sign(vel)*Math.min(4,Math.round(Math.abs(vel)*2)):0;digGo(Math.round(dig.c+fl*.6))};
   D.addEventListener('pointerup',up);D.addEventListener('pointercancel',up);
@@ -745,7 +747,7 @@ function navPaint(){const tm=document.querySelector('#me.tab[open]'),ta=document
 $('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
 $('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}navPaint()};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
-$('#viewBtn').onclick=()=>{state.view=state.view==='crate'?'dig':state.view==='dig'?'grid':'crate';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
+$('#viewBtn').onclick=()=>{state.view=state.view==='crate'?'dig':state.view==='dig'?'grid':'crate';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();toast(VN[state.view]+' görünüm');const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{centerOn(document.querySelector('.sl.on'));requestAnimationFrame(tilt)},120)});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',chrome);
 
