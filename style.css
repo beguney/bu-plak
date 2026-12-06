@@ -585,8 +585,6 @@ dialog.sheet.tab{z-index:25;height:auto;bottom:calc(env(safe-area-inset-bottom) 
 @media (prefers-reduced-motion:reduce){.plat .mat,.tdisc>span{animation:none}}
 @media(orientation:landscape) and (max-height:540px){.tt{width:min(100%,62vh);margin-left:auto;margin-right:auto}}
 /* status bar: page colour runs under it; when the phone is dark but the app is light, a soft scrim keeps the white clock readable */
-@media (prefers-color-scheme:dark){:root[data-theme=light] body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.1));z-index:300;pointer-events:none}}
-@media (prefers-color-scheme:light){:root[data-theme=dark] body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,.12));z-index:300;pointer-events:none}}
 /* crate digging */
 .dig{position:relative;width:100%;height:calc(var(--cw) * 1.62);touch-action:none;outline:none;user-select:none;-webkit-user-select:none}
 .dstack{position:absolute;left:50%;bottom:20%;width:calc(var(--cw) * 1.02);height:calc(var(--cw) * 1.02);margin-left:calc(var(--cw) * -.51)}
@@ -721,3 +719,8 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 /* iOS home-screen apps: make full-screen pages reach the very bottom */
 .welcome,.hello{min-height:100lvh}
 .welcome .vin{width:min(76vw,340px,calc(100lvh - 540px))}
+/* logo lockups: no entrance animation on the logo (iOS left it soft), wordmark close to the mark */
+.welcome .wtop{animation:none;gap:2px}
+.welcome .wtop .lmark,.acc-logo .lmark,.spl-mark{shape-rendering:geometricPrecision;transform:none;filter:none}
+.acc-logo{gap:2px}.spl-top{gap:3px}
+.welcome .wtop .hname,.acc-logo b{line-height:1}
