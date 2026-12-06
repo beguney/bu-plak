@@ -228,14 +228,20 @@ function fitClamp(el,host){if(!el||!el.offsetParent)return;el.classList.add('ck'
   if(el.scrollHeight<=el.clientHeight+2){host.classList.add('open','nc');return}
   const b=document.createElement('button');b.type='button';b.className='rmore';b.textContent='Devamını oku +';
   b.onclick=e=>{e.stopPropagation();const o=host.classList.toggle('open');b.textContent=o?'Daha az göster':'Devamını oku +'};el.after(b)})}
+// "<service>'da çal": the listen service the user picked, Spotify by default; Apple uses the exact album link when we have it
+function playLink(pane,am){
+  const a=pane.querySelector('.tacts');if(!a)return'';a.dataset.am=am||a.dataset.am||'';
+  const d=pane.closest('dialog'),r=d&&cur().find(x=>x.id===d.dataset.id);if(!r)return'';
+  const k=getSvc()||'spotify',u=k==='apple'&&a.dataset.am?a.dataset.am:SVC[k][1](r.artist+' '+r.title);
+  return`<a class="tmore" href="${esc(u)}" target="_blank" rel="noopener">${SVC[k][0]} çal</a>`;
+}
 function trActs(pane,am){
   const kv=pane&&pane.querySelector('.kv.tk');if(!kv)return;const n=kv.querySelectorAll('.r.tr').length;
   if(!pane.querySelector('.tcount')){const h=document.createElement('h3');h.className='tcount';kv.before(h)}
   pane.querySelector('.tcount').textContent=n+' parça';
   let a=pane.querySelector('.tacts');if(!a){a=document.createElement('div');a.className='tacts';kv.after(a)}
   const open=kv.classList.contains('all');kv.classList.toggle('clip',n>4&&!open);
-  a.innerHTML=(n>4?`<button type="button" class="tmore">${open?'Daha az göster':'Tüm parçalar'}</button>`:'')+(am?`<a class="tmore" href="${esc(am)}" target="_blank" rel="noopener">Apple Music'te çal</a>`:'');
-  a.dataset.am=am||a.dataset.am||'';if(!am&&a.dataset.am)a.insertAdjacentHTML('beforeend',`<a class="tmore" href="${esc(a.dataset.am)}" target="_blank" rel="noopener">Apple Music'te çal</a>`);
+  a.innerHTML=(n>4?`<button type="button" class="tmore">${open?'Daha az göster':'Tüm parçalar'}</button>`:'')+playLink(pane,am);
   const b=a.querySelector('button.tmore');if(b)b.onclick=()=>{kv.classList.toggle('all');trActs(pane);if(!kv.classList.contains('all'))kv.scrollIntoView({block:'nearest',behavior:'smooth'})};
   a.hidden=!a.children.length;
 }
@@ -1328,7 +1334,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=90,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=91,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
