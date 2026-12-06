@@ -411,12 +411,14 @@ async function aiFind(img,mode,code){
     const data=img?await b64(await shrink(img,1024)):'';
     const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:img?{image:data,mode,barcode:code||''}:{barcode:code}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),25000))]);
     if(r.error){const st=r.error.context&&r.error.context.status;let code='';try{code=(await r.error.context.json()).error||''}catch{}
-      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'günlük ücretsiz sınır doldu':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
+      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'Gemini\'nin ücretsiz kotası şu an dolu (dakikalık ya da günlük), biraz sonra tekrar dene':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
       return{err:'Tanıma servisi çalışmadı: '+why+'.'}}
     if(!r.data||r.data.error)return{err:'Tanıma servisi çalışmadı: '+((r.data&&r.data.error)||'boş yanıt')+'.'};
     return r.data;
   }catch(e){return{err:'Tanıma servisine ulaşılamadı.'}}
 }
+const norm=x=>String(x||'').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function sure(ai,list){if(!list.length||(ai.confidence||0)<0.6)return false;const t=list[0],ta=norm(t.title),at=norm((t['artist-credit']||[]).map(a=>a.name).join(' '));return !!ai.title&&(ta.includes(norm(ai.title))||norm(ai.title).includes(ta))&&(!ai.artist||at.includes(norm(ai.artist).split(' ')[0]))}
 async function byFields(o){
   const q=(k,v)=>v?`${k}:"${luq(v)}"`:'';const v='format:*vinyl*';
   const tries=[];
@@ -453,7 +455,8 @@ async function photoFind2(small,opt,msg,res){
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
-        if(list.length){showList(list.slice(1,10));await pickId(list[0].id);draft.barcode=code;msg.textContent=`Barkod kayıtlarda yoktu; ${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı. Baskın farklıysa aşağıdan seç.`;return}
+        if(list.length&&sure(ai,list)){showList(list.slice(1,10));await pickId(list[0].id);draft.barcode=code;msg.textContent=`Barkod kayıtlarda yoktu; ${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı. Baskın farklıysa aşağıdan seç.`;return}
+        if(list.length){showList(list.slice(0,10));msg.textContent=`Barkod kayıtlarda yoktu; ${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama emin değilim. Seninkine dokun.`;return}
         ['artist','title','year'].forEach(k=>ai[k]&&setField(k,ai[k]));
         msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı yok. Bilgileri forma yazdım; ön kapağı da çekersen kapağı bulmayı denerim.`;return;
       }
@@ -469,7 +472,8 @@ async function photoFind2(small,opt,msg,res){
         let list=ai.barcode?await byBarcode(ai.barcode).catch(()=>[]):[];
         if(!list.length)list=await byFields(ai);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
-        if(list.length){showList(list.slice(1,10));await pickId(list[0].id);msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} bulundu. Baskın farklıysa aşağıdan seç.`;return}
+        if(list.length&&sure(ai,list)){showList(list.slice(1,10));await pickId(list[0].id);msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} bulundu. Baskın farklıysa aşağıdan seç.`;return}
+        if(list.length){showList(list.slice(0,10));msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama emin değilim. Seninkine dokun.`;return}
         ['artist','title','year'].forEach(k=>ai[k]&&setField(k,ai[k]));
         msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı bulunamadı. Bilgileri forma yazdım.`;return;
       }

@@ -34,13 +34,13 @@ Use "" when unsure. confidence 0-1. Keep original spelling.`;
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }),
     });
     if (r.status === 404) { last = "model"; continue; }
-    if (r.status === 429) return json({ error: "limit" }, 429);
+    if (r.status === 429) { last = "limit"; continue; } // each model has its own free quota
     if (!r.ok) { last = `gemini ${r.status}`; continue; }
     const j = await r.json();
     const t = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
     try { const o = parseJson(t); if (o) return json(pick(o)); last = "parse"; } catch { last = "parse"; }
   }
-  return json({ error: last || "fail" }, 502);
+  return json({ error: last || "fail" }, last === "limit" ? 429 : 502);
 }
 
 Deno.serve(async (req) => {
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       }),
     });
     if (r.status === 404) { last = "model"; continue; }
-    if (r.status === 429) return json({ error: "limit" }, 429);
+    if (r.status === 429) { last = "limit"; continue; } // each model has its own free quota
     if (!r.ok) { last = `gemini ${r.status}`; continue; }
     const j = await r.json();
     const t = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
@@ -99,5 +99,5 @@ Deno.serve(async (req) => {
       return json({ artist: s(o.artist), title: s(o.title), label: s(o.label), catno: s(o.catno), year: s(o.year), barcode: s(o.barcode).replace(/\D/g, ""), confidence: Number(o.confidence) || 0 });
     } catch { last = "parse"; }
   }
-  return json({ error: last || "fail" }, 502);
+  return json({ error: last || "fail" }, last === "limit" ? 429 : 502);
 });
