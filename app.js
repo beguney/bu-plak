@@ -125,17 +125,22 @@ function setTheme(t){
 
 /* ---------- detail ---------- */
 const kv=rows=>`<div class="kv">${rows.map(([k,v])=>`<div class="r"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`;
+const SVC={spotify:['Spotify\'da',q=>'https://open.spotify.com/search/'+encodeURIComponent(q)],apple:['Apple Music\'te',q=>'https://music.apple.com/search?term='+encodeURIComponent(q)],tidal:['Tidal\'da',q=>'https://listen.tidal.com/search?q='+encodeURIComponent(q)],ytm:['YouTube Music\'te',q=>'https://music.youtube.com/search?q='+encodeURIComponent(q)]};
+const getSvc=()=>{try{const v=localStorage.getItem('plak-svc');return SVC[v]?v:''}catch{return''}};
+function listenRow(){const s=getSvc();return`<div class="listen"><button type="button" class="lbtn" data-act="listen"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>${s?SVC[s][0]+' dinle':'Dinle'}</span></button>${s?'<button type="button" class="lchg" data-act="svc" aria-label="Uygulamayı değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></button>':''}</div><div class="svcs" hidden>${Object.entries(SVC).map(([k,[n]])=>`<button type="button" data-svc="${k}"${k===s?' aria-current="true"':''}><span>${n.replace(/'.*/,'')}</span>${k===s?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':''}</button>`).join('')}</div>`}
+function openSvc(k,r){try{localStorage.setItem('plak-svc',k)}catch{}const q=[r.artist,r.title].filter(Boolean).join(' ');window.open(SVC[k][1](q),'_blank','noopener')}
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
   const ed=[['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
   const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2]]:['',t]});
-  const d=$('#det');
+  const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
   <div class="scroll"><div class="dt">
    <div class="hero"><div class="dart" style="--lab:${esc(spineColors(r)[0])}"><div class="disc"></div>${cover(r)}</div></div>
    <div class="info">
     <div class="ttl"><h2>${esc(r.title)}</h2><p>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</p></div>
+    ${listenRow()}
     <div class="pills" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="a">Albüm</button><button type="button" role="tab" aria-selected="false" data-tab="b">Baskı</button><button type="button" role="tab" aria-selected="false" data-tab="c">Notlar</button></div>
     <div data-pane="a">${alb.length?kv(alb):''}${tr.length?`<div class="kv">${tr.map(([n,t])=>`<div class="r tr"><span class="n">${esc(n)}</span><span>${esc(t)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}</div>
     <div data-pane="b" hidden>${ed.length?kv(ed):'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}</div>
@@ -148,7 +153,10 @@ $('#det').addEventListener('click',async e=>{
   const d=$('#det');
   const t=e.target.closest('[data-tab]');
   if(t){d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===t));d.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);buzz();return}
+  const sv=e.target.closest('[data-svc]');
+  if(sv){const r=cur().find(x=>x.id===d.dataset.id);if(r){openSvc(sv.dataset.svc,r);const l=d.querySelector('.listen');l.outerHTML=listenRow().split('<div class="svcs"')[0];d.querySelector('.svcs').hidden=true;d.querySelectorAll('[data-svc]').forEach(x=>{const on=x.dataset.svc===sv.dataset.svc;x.toggleAttribute('aria-current',on)})}return}
   const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='listen'||b.dataset.act==='svc'){const k=getSvc();const r=cur().find(x=>x.id===d.dataset.id);if(b.dataset.act==='listen'&&k&&r){openSvc(k,r);return}const p=d.querySelector('.svcs');p.hidden=!p.hidden;buzz();return}
   if(b.dataset.act==='close')sheetClose(d);
   if(b.dataset.act==='edit'){d.close();openForm(b.dataset.id)}
   if(b.dataset.act==='del'){

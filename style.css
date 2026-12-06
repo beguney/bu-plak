@@ -272,3 +272,15 @@ dialog[open] .disc{transform:translateX(32%) rotate(40deg)}
 .greet b{font-weight:600}
 .greet.on{opacity:1;transform:translate(-50%,0);filter:blur(0)}
 @media (prefers-reduced-motion:reduce){.greet{transition:opacity .3s;filter:none;transform:translate(-50%,0)}}
+/* listen in a music app */
+.listen{display:flex;gap:8px;margin:18px 20px 0}
+.svcs{margin:8px 20px 0!important}
+.lbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:15.5px;font-weight:500;letter-spacing:-.01em;border:0}
+.lbtn svg{width:16px;height:16px}
+.lchg{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);display:grid;place-items:center}
+.lchg svg{width:20px;height:20px}
+.lbtn:active,.lchg:active{transform:scale(.97)}
+.svcs{margin-top:8px;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.svcs button{display:flex;align-items:center;justify-content:space-between;width:100%;height:48px;padding:0 16px;background:transparent;border:0;border-top:1px solid var(--line);color:var(--ink);font:inherit;font-size:15.5px;text-align:left}
+.svcs button:first-child{border-top:0}
+.svcs button svg{width:18px;height:18px;color:var(--accent)}
