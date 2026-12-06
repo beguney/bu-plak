@@ -1,4 +1,4 @@
-# Plak Rafım
+# Plakhane
 
 Plak koleksiyonunu telefonda görmek için kişisel bir web uygulaması. Ana ekrana eklenince tam ekran, uygulama gibi açılır.
 

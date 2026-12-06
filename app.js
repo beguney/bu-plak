@@ -362,7 +362,7 @@ async function backup(){
 $('#bak').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{
-    const j=JSON.parse(await file.text());if(j.app!=='plak-rafim'||!Array.isArray(j.records))throw new Error('Bu bir Plak Rafım yedeği değil');
+    const j=JSON.parse(await file.text());if(j.app!=='plak-rafim'||!Array.isArray(j.records))throw new Error('Bu bir Plakhane yedeği değil');
     let n=0;
     for(const r of j.records){
       if(!r||typeof r.id!=='string'||!r.artist||!r.title)continue;
