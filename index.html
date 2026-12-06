@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plak Rafım</title>
+<meta name="description" content="Plak koleksiyonun, cebinde.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plak Rafım">
+<meta name="theme-color" content="#e7e4de" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="currentColor"/><circle cx="20" cy="20" r="13" fill="none" stroke="var(--bg)" stroke-opacity=".25"/><circle cx="20" cy="20" r="7" fill="#d8321f"/><circle cx="20" cy="20" r="1.6" fill="var(--bg)"/></svg>Plak Rafım</h1>
+  <div class="stats" id="stats"></div>
+  <div class="sp"></div>
+  <div class="menu"><button class="btn" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Diğer">•••</button>
+    <div class="pop" id="pop" hidden>
+      <button type="button" data-act="backup">Yedek al</button>
+      <button type="button" data-act="restore">Yedekten geri yükle</button>
+      <button type="button" data-act="imp">CSV içe aktar</button>
+    </div></div>
+  <button class="btn pri" id="addBtn" type="button">+ Plak ekle</button>
+</header>
+<div class="bar">
+  <input class="search" id="q" type="search" placeholder="Koleksiyonunda ara" aria-label="Koleksiyonunda ara">
+  <select id="genre" aria-label="Tür"><option value="">Tüm türler</option></select>
+  <select id="sort" aria-label="Sırala">
+    <option value="added">Son eklenen</option><option value="artist">Sanatçı A–Z</option><option value="title">Albüm A–Z</option><option value="year">Yıl</option>
+  </select>
+  <div class="seg" role="group" aria-label="Görünüm">
+    <button type="button" data-v="crate" aria-pressed="true">Kasa</button>
+    <button type="button" data-v="shelf" aria-pressed="false">Raf</button>
+    <button type="button" data-v="grid" aria-pressed="false">Izgara</button>
+  </div>
+</div>
+<div class="land"><div class="seg" role="group" aria-label="Görünüm"><button type="button" data-v="crate" aria-pressed="true">Kasa</button><button type="button" data-v="shelf" aria-pressed="false">Raf</button><button type="button" data-v="grid" aria-pressed="false">Izgara</button></div><div class="sp"></div><button class="btn pri" type="button" data-act="add">+ Ekle</button></div>
+<p class="note" id="status"></p>
+<main id="view"></main>
+<dialog id="det"></dialog>
+<dialog id="frm"></dialog>
+<input type="file" id="csv" accept=".csv,text/csv" hidden>
+<input type="file" id="bak" accept=".json,application/json" hidden>
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
