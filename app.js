@@ -2,7 +2,7 @@
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={recs:[],view:'dig',q:'',genre:'',sort:'added',list:'raf'};
+const state={recs:[],view:'crate',q:'',genre:'',sort:'added',list:'raf'};
 const urls=new Map(); // record id -> object URL of its stored cover
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
@@ -64,7 +64,7 @@ function filtered(){
   return a.sort((x,y)=>k==='added'?(y.added||0)-(x.added||0):k==='year'?(Number(x.year)||9999)-(Number(y.year)||9999):String(x[k]||'').localeCompare(String(y[k]||''),'tr'));
 }
 function chrome(){
-  $('#viewBtn').innerHTML=state.view==='crate'?I.grid:I.crate;$('#viewBtn').setAttribute('aria-label',state.view==='dig'?'Yandan görünüm':state.view==='crate'?'Izgara görünümü':'Kasa görünümü');
+  $('#viewBtn').innerHTML=state.view==='dig'?I.grid:I.crate;$('#viewBtn').setAttribute('aria-label',state.view==='crate'?'Kasa görünümü':state.view==='dig'?'Izgara görünümü':'Yan yana görünüm');
   const dark=isDark();$('#themeBtn').innerHTML=dark?I.sun:I.moon;
   document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-checked',b.dataset.sort===state.sort));
 }
@@ -713,7 +713,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(state.view==='grid'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
 $('#addBtn').onclick=()=>{buzz();if(document.querySelector('#tara.tab[open]'))return;openTara()};
-$('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='dig';dig.c=0;const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
+$('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='crate';dig.c=0;const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
 $('#frBtn').onclick=()=>{buzz();if(document.querySelector('#acct.tab[open]'))return;act('acct')};
 for(const id of ['me','acct','tara'])$('#'+id).addEventListener('close',()=>{$('#'+id).classList.remove('tab');navPaint()});
 $('#meBtn').onclick=()=>{buzz();if(document.querySelector('#me.tab[open]'))return;act('me')};
@@ -721,7 +721,7 @@ function navPaint(){const tm=document.querySelector('#me.tab[open]'),ta=document
 $('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
 $('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}navPaint()};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
-$('#viewBtn').onclick=()=>{state.view=state.view==='dig'?'crate':state.view==='crate'?'grid':'dig';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
+$('#viewBtn').onclick=()=>{state.view=state.view==='crate'?'dig':state.view==='dig'?'grid':'crate';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{centerOn(document.querySelector('.sl.on'));requestAnimationFrame(tilt)},120)});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',chrome);
 
@@ -771,19 +771,20 @@ async function scanAdd(img,kind){
   saveScans(l);return id;
 }
 function scanSet(id,patch){if(!id)return;const l=scans();const o=l.find(x=>x.id===id);if(!o)return;Object.assign(o,patch);saveScans(l);if($('#tara').open)openTara(true)}
+function scanDel(ids){const l=scans().filter(o=>!ids.includes(o.id));saveScans(l);for(const id of ids){tx('covers','readwrite',x=>x.delete('scan:'+id)).catch(()=>{});const u=scanUrls.get(id);if(u){URL.revokeObjectURL(u);scanUrls.delete(id)}}if(!l.length)taraEdit=false;openTara(true)}
 const scanUrls=new Map();
 async function scanImg(id){if(scanUrls.has(id))return scanUrls.get(id);try{const b=await getCover('scan:'+id);const u=b?URL.createObjectURL(b):'';scanUrls.set(id,u);return u}catch{return''}}
 const ST={bulundu:'Bulundu',eklendi:'Koleksiyonda',istek:'İstiyorum listesinde','bulunamadı':'Bulunamadı',aday:'Seçim bekliyor','aranıyor':'Aranıyor'};
 const BACK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
-let taraAll=false;
+let taraAll=false,taraEdit=false;
 async function openTara(keep){
-  const d=$('#tara');if(!keep)taraAll=false;const l=scans();
+  const d=$('#tara');if(!keep){taraAll=false;taraEdit=false}const l=scans();
   const imgs=await Promise.all(l.map(o=>scanImg(o.id)));
   const name=o=>o.title?esc(o.title):(o.q?esc(o.q):'Bilinmeyen plak');
   const sub=o=>esc(o.artist||'');
   if(taraAll){
-    d.innerHTML=`<div class="nav"><button class="ic" type="button" data-t="back" aria-label="Geri">${BACK}</button><span class="t">Son tarananlar</span><span style="width:44px"></span></div>
-    <div class="scroll tlist">${l.length?l.map((o,i)=>`<button type="button" class="tli" data-s="${o.id}"><span class="tth">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><span class="ttx"><b>${name(o)}</b><span>${sub(o)}</span><small class="tst ${o.st}">${ST[o.st]||''}</small></span></button>`).join(''):'<p class="tempty">Henüz tarama yok.</p>'}</div>`;
+    d.innerHTML=`<div class="nav"><button class="ic" type="button" data-t="back" aria-label="Geri">${BACK}</button><span class="t">Son tarananlar</span>${l.length?`<button class="tx${taraEdit?' b':''}" type="button" data-t="edit">${taraEdit?'Bitti':'Düzenle'}</button>`:'<span style="width:44px"></span>'}</div>
+    <div class="scroll tlist${taraEdit?' edit':''}">${l.length?l.map((o,i)=>`<div class="tlr">${taraEdit?`<button type="button" class="tdel" data-t="del" data-id="${o.id}" aria-label="Taramayı sil"><i></i></button>`:''}<button type="button" class="tli" data-s="${o.id}"><span class="tth">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><span class="ttx"><b>${name(o)}</b><span>${sub(o)}</span><small class="tst ${o.st}">${ST[o.st]||''}</small></span></button></div>`).join('')+(taraEdit?`<button type="button" class="tclr" data-t="clear">Tümünü temizle</button><p class="tnote">Sadece tarama geçmişi silinir, koleksiyonundaki plaklar kalır.</p>`:''):'<p class="tempty">Henüz tarama yok.</p>'}</div>`;
   }else{
     d.innerHTML=`<div class="scroll tpage">
     <form class="tsr" id="tsr"><label>${I.mag}<input type="search" id="tq" enterkeyhint="search" placeholder="Albüm ara" autocomplete="off" aria-label="Albüm ara"></label></form>
@@ -800,7 +801,11 @@ async function openTara(keep){
 $('#tara').addEventListener('click',async e=>{
   const t=e.target.closest('[data-t]'),sc=e.target.closest('[data-s]');
   if(t){buzz();if(t.dataset.t==='scan'){t.classList.add('go');setTimeout(()=>{t.classList.remove('go');openForm();if(camSupported())openCam()},260);return}
-    if(t.dataset.t==='all'){taraAll=true;return openTara(true)}if(t.dataset.t==='back'){taraAll=false;return openTara(true)}}
+    if(t.dataset.t==='all'){taraAll=true;return openTara(true)}if(t.dataset.t==='back'){taraAll=false;taraEdit=false;return openTara(true)}
+    if(t.dataset.t==='edit'){taraEdit=!taraEdit;return openTara(true)}
+    if(t.dataset.t==='del'){scanDel([t.dataset.id]);return}
+    if(t.dataset.t==='clear'){if(!t.classList.contains('sure')){t.classList.add('sure');t.textContent='Emin misin? Tekrar bas';setTimeout(()=>{if(t.isConnected){t.classList.remove('sure');t.textContent='Tümünü temizle'}},3500);return}scanDel(scans().map(o=>o.id));taraEdit=false;toast('Tarama geçmişi temizlendi');return}}
+  if(sc&&taraEdit)return;
   if(sc){buzz();const o=scans().find(x=>x.id===sc.dataset.s);if(!o)return;
     if(o.rid&&state.recs.find(r=>r.id===o.rid))return openDet(o.rid);
     openForm();const u=await scanImg(o.id);if(u&&o.kind!=='label'){try{const b=await (await fetch(u)).blob();await setCover(b)}catch{}}
