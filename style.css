@@ -767,3 +767,8 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 /* source note required by the record archive's API terms */
 .srcp{margin:18px 0 0;text-align:center;font-size:12.5px}
 .srcn{color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+/* bottom bar icons at the same height as Instagram's: 49pt row sitting a bit into the home-indicator area */
+@media (orientation:portrait){
+  .tabbar{padding-top:0;padding-bottom:max(calc(env(safe-area-inset-bottom) - 8px),6px)}
+  .tabbar .ni{height:49px}
+}
