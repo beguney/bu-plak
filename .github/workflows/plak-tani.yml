@@ -21,4 +21,4 @@ jobs:
         if: env.GEMINI_API_KEY != ''
         run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF"
       - name: plak-tani fonksiyonunu kur
-        run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api
+        run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt
