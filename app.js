@@ -461,7 +461,7 @@ async function photoFind2(small,opt,msg,res){
     if(code){
       draft._photoBack=true;$('#pv').innerHTML=cover(draft);
       msg.textContent=`Barkod okundu (${code}). Baskı aranıyor…`;
-      {const m=bcGet(code);if(m){draft.barcode=code;await pickId(m);msg.textContent='Bu barkodu daha önce eklemiştin; aynı baskıyı getirdim.';return}}
+      {const m=bcGet(code);if(m&&state.recs.some(r=>r.mbid===m)){draft.barcode=code;await pickId(m);msg.textContent='Bu barkodu daha önce eklemiştin; aynı baskıyı getirdim.';return}}
       const list=await byBarcode(code);
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       draft.barcode=code;
