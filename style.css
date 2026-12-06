@@ -757,3 +757,10 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
   .tabbar{bottom:auto;top:100lvh;transform:translateY(-100%)}
   dialog.sheet{height:100lvh}
 }
+/* logo top edge = top edge of the top-bar icons (bar padding 6px + (44px button - 22px icon)/2 = 17px) */
+.welcome{padding-top:calc(env(safe-area-inset-top) + 17px)}
+.spl-top{top:calc(env(safe-area-inset-top) + 17px)}
+@media (display-mode:standalone) and (orientation:portrait){
+  .welcome{padding-top:calc(var(--tb) + 17px)}
+  .spl-top{top:calc(var(--tb) + 17px)}
+}
