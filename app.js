@@ -88,7 +88,7 @@ function render(){
     lastOn=null;
     {const c=$('#crate');let st,touching=false;
      const snap=()=>{clearTimeout(st);st=setTimeout(()=>{if(touching)return;const on=c.querySelector('.sl.on');if(on&&Math.abs(on.offsetLeft+on.offsetWidth/2-c.clientWidth/2-c.scrollLeft)>1)centerOn(on,true)},130)};
-     c.addEventListener('scroll',()=>{requestAnimationFrame(tilt);snap()},{passive:true});
+     c.addEventListener('scroll',()=>{qTilt();snap()},{passive:true});
      c.addEventListener('touchstart',()=>{touching=true;clearTimeout(st)},{passive:true});
      c.addEventListener('touchend',()=>{touching=false;snap()},{passive:true});}
     requestAnimationFrame(tilt);
@@ -97,19 +97,24 @@ function render(){
     v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`;
   }
 }
-let lastOn=null;
+let lastOn=null,tiltQ=0,geo=null;
+function qTilt(){if(!tiltQ)tiltQ=requestAnimationFrame(()=>{tiltQ=0;tilt()})}
 function tilt(){
   const c=$('#crate');if(!c)return;
-  const mid=c.scrollLeft+c.clientWidth/2;let best=null,bd=1e9;
   const items=c.querySelectorAll('.sl');
-  for(const s of items){
-    const w=s.offsetWidth,gap=w*.16,d=(s.offsetLeft+w/2-mid)/gap,ad=Math.abs(d);
-    const k=Math.min(1,ad),sg=Math.sign(d);
-    s.style.transform=`translateX(${sg*k*w*.5}px) translateZ(${20-k*110-Math.min(ad,10)*4}px) rotateY(${-sg*k*78}deg)`;
-    s.style.zIndex=1000-Math.round(ad*2);
+  // read layout once (positions don't change while scrolling), then only write
+  if(!geo||geo.c!==c||geo.n!==items.length||geo.cw!==c.clientWidth){geo={c,n:items.length,cw:c.clientWidth,p:[...items].map(s=>[s.offsetLeft,s.offsetWidth]),last:[]}}
+  const mid=c.scrollLeft+geo.cw/2;let best=null,bd=1e9;
+  items.forEach((s,i)=>{
+    const [l,w]=geo.p[i],gap=w*.16,d=(l+w/2-mid)/gap,ad=Math.abs(d);
     if(ad<bd){bd=ad;best=s}
-  }
-  items.forEach(s=>s.classList.toggle('on',s===best));
+    const k=Math.min(1,ad),sg=Math.sign(d);
+    const t=ad>14?(sg>0?'far+':'far-'):`translateX(${(sg*k*w*.5).toFixed(1)}px) translateZ(${(20-k*110-Math.min(ad,10)*4).toFixed(1)}px) rotateY(${(-sg*k*78).toFixed(2)}deg)`;
+    if(geo.last[i]===t)return;geo.last[i]=t;
+    s.style.transform=t.startsWith('far')?`translateX(${(t[3]==='+'?1:-1)*w*.5}px) translateZ(-130px) rotateY(${t[3]==='+'?-78:78}deg)`:t;
+    s.style.zIndex=1000-Math.round(Math.min(ad,400)*2);
+  });
+  if(best!==lastOn){if(lastOn)lastOn.classList.remove('on');best&&best.classList.add('on')}
   if(best&&best!==lastOn){if(lastOn)buzz();lastOn=best;
     const r=cur().find(x=>x.id===best.dataset.id);
     if(r){$('#cap').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span>`;
@@ -657,7 +662,7 @@ async function openCam(){
   d.showModal();camHint();
   try{
     cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
-    const v=d.querySelector('video');v.srcObject=cam.stream;await v.play().catch(()=>{});
+    const v=d.querySelector('video');v.muted=true;v.setAttribute('playsinline','');v.srcObject=cam.stream;await v.play().catch(()=>{});
     camLive();camSteady();
   }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');$('#snap')&&$('#snap').click()}
 }
@@ -666,28 +671,29 @@ function grab(max){const v=$('#camd video');if(!v||!v.videoWidth)return null;con
 function camLive(){
   clearInterval(cam.timer);
   cam.timer=setInterval(async()=>{
-    if(cam.busy||!cam.stream||cam.mode==='label')return;const c=grab(960);if(!c)return;cam.busy=true;
+    if(cam.busy||!cam.stream||cam.mode==='label')return;const c=grab(800);if(!c)return;cam.busy=true;
     try{await loadScript('vendor/zxing-reader.js');const Z=window.ZXingWASM;Z.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('vendor/'+p,location.href).href:pre+p},fireImmediately:true});
       const r=await Z.readBarcodes(c.getContext('2d').getImageData(0,0,c.width,c.height),{tryHarder:false,maxNumberOfSymbols:1,formats:['EAN13','EAN8','UPCA','UPCE']});
       const code=r.map(x=>String(x.text||'').replace(/\D/g,'')).find(t=>t.length>=8&&t.length<=14);
       if(code){$('#camd .cframe').classList.add('hit');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));setTimeout(()=>{closeCam();photoFind(new File([blob],'barcode.jpg',{type:'image/jpeg'}))},250)}
     }catch{}finally{cam.busy=false}
-  },450);
+  },600);
 }
 /* auto capture: when the picture inside the frame holds still and has detail, shoot by itself */
 function camSteady(){
-  clearInterval(cam.st);cam.prev=null;cam.steady=0;cam.t0=Date.now();
+  clearInterval(cam.st);cam.prev=null;cam.steady=0;cam.armed=false;cam.t0=Date.now();
   const N=24,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d',{willReadFrequently:true});
   cam.st=setInterval(()=>{
     const v=$('#camd video'),f=$('#camd .cframe');if(!v||!v.videoWidth||!f||cam.busy)return;
-    if(!cam.auto||cam.mode==='barcode'||Date.now()-cam.t0<1200){f.style.removeProperty('--p');f.classList.remove('lock');cam.steady=0;return}
+    if(!cam.auto||cam.mode==='barcode'||Date.now()-cam.t0<1500){f.style.removeProperty('--p');f.classList.remove('lock');cam.steady=0;return}
     const m=Math.min(v.videoWidth,v.videoHeight)*.62;cx.drawImage(v,(v.videoWidth-m)/2,(v.videoHeight-m)/2*.9,m,m,0,0,N,N);
     const px=cx.getImageData(0,0,N,N).data,g=new Float32Array(N*N);let sum=0;
     for(let i=0;i<N*N;i++){g[i]=px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11;sum+=g[i]}
     const mean=sum/(N*N);let vr=0,df=0;for(let i=0;i<N*N;i++){vr+=(g[i]-mean)**2;if(cam.prev)df+=Math.abs(g[i]-cam.prev[i])}
     const sd=Math.sqrt(vr/(N*N));df=cam.prev?df/(N*N):99;cam.prev=g;
-    if(df<5.5&&sd>16)cam.steady++;else cam.steady=Math.max(0,cam.steady-(df>12?99:2));
-    const need=7,p=Math.min(1,cam.steady/need);
+    if(df>9&&df<90)cam.armed=true; // only after the phone has moved onto something
+    if(cam.armed&&df<4.5&&sd>20)cam.steady++;else cam.steady=Math.max(0,cam.steady-(df>10?99:2));
+    const need=9,p=Math.min(1,cam.steady/need);
     f.classList.toggle('lock',p>0);f.style.setProperty('--p',p.toFixed(2));
     const h=$('#chint');if(h)h.textContent=p>0?'Sabit tut…':(cam.mode==='label'?'Plağın ortasındaki etiketi çek':'Ön kapağı çerçeveye sığdır');
     if(cam.steady>=need){clearInterval(cam.st);f.classList.add('hit');camShot()}
@@ -705,7 +711,7 @@ document.addEventListener('click',async e=>{
   const opener=e.target.closest('[data-cam]');
   if(opener&&camSupported()){e.preventDefault();e.stopPropagation();buzz();openCam();return}
   if(!d||!d.open||!d.contains(e.target))return;
-  const m=e.target.closest('[data-m]');if(m){cam.mode=m.dataset.m;d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b===m));d.querySelector('.cframe').className='cframe '+cam.mode;cam.steady=0;cam.t0=Date.now();camHint();buzz();return}
+  const m=e.target.closest('[data-m]');if(m){cam.mode=m.dataset.m;d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b===m));d.querySelector('.cframe').className='cframe '+cam.mode;cam.steady=0;cam.armed=false;cam.t0=Date.now();camHint();buzz();return}
   const b=e.target.closest('[data-c]');if(!b)return;
   if(b.dataset.c==='close'){closeCam();return}
   if(b.dataset.c==='lib'){closeCam();$('#snap')&&$('#snap').click();return}
@@ -825,7 +831,7 @@ $('#me').addEventListener('click',async e=>{
 });
 $('#avf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await shrink(f,600);await putCover('me-avatar',b);await loadAvatar();if($('#me').open)openMe();toast('Profil fotoğrafı güncellendi')}catch(err){toast(err.message||'Olmadı')}});
 /* ---------- tilt the phone, the sleeves turn ---------- */
-const motion={on:false,got:false,base:null,ty:0,tx:0,y:0,x:0,raf:0};
+const motion={on:false,got:false,base:null,ty:0,tx:0,y:0,x:0,ly:0,lx:0,raf:0};
 const mPref=()=>{try{return localStorage.getItem('plak-motion')||''}catch{return''}};
 const mSet=v=>{try{localStorage.setItem('plak-motion',v)}catch{}};
 const needPerm=()=>typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function';
@@ -840,7 +846,8 @@ function onOrient(e){
 }
 function mLoop(){
   motion.y+=(motion.ty-motion.y)*.12;motion.x+=(motion.tx-motion.x)*.12;
-  const c=$('#crate');if(c){c.style.setProperty('--gy',motion.y.toFixed(2)+'deg');c.style.setProperty('--gx',motion.x.toFixed(2)+'deg')}
+  const c=$('#crate');
+  if(c&&!document.hidden&&!document.querySelector('dialog[open]')&&(Math.abs(motion.y-motion.ly)>.08||Math.abs(motion.x-motion.lx)>.08)){motion.ly=motion.y;motion.lx=motion.x;c.style.setProperty('--gy',motion.y.toFixed(1)+'deg');c.style.setProperty('--gx',motion.x.toFixed(1)+'deg')}
   motion.raf=motion.on?requestAnimationFrame(mLoop):0;
 }
 function startMotion(){if(motion.on)return;motion.on=true;motion.base=null;addEventListener('deviceorientation',onOrient);if(!motion.raf)motion.raf=requestAnimationFrame(mLoop);mChip();mMenu()}
@@ -884,13 +891,13 @@ async function greetName(){
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
-  h.innerHTML='<div class="vin"><div class="vdisc"><div class="vlab"><span class="l1">Hoş geldin</span><b class="l2"></b><i class="hole"></i><span class="l3">33⅓</span><span class="l4">BuPlak</span></div></div><div class="sheen"></div></div>';
+  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoş geldin</span><b class="l2"></b></div></div>';
   document.body.appendChild(h);
   const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
-  const l2=h.querySelector('.l2');l2.textContent=n||'';l2.style.fontSize=n.length>9?'15px':n.length>6?'18px':'';
+  const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.hhi span').textContent='Hoş geldin,'}
   requestAnimationFrame(()=>h.classList.add('go'));
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
-  h.addEventListener('click',end);setTimeout(end,3800);
+  h.addEventListener('click',end);setTimeout(end,2900);
 }
 /* ---------- boot ---------- */
 render();
