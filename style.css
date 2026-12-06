@@ -724,3 +724,5 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .welcome .wtop .lmark,.acc-logo .lmark,.spl-mark{shape-rendering:geometricPrecision;transform:none;filter:none}
 .acc-logo{gap:2px}.spl-top{gap:3px}
 .welcome .wtop .hname,.acc-logo b{line-height:1}
+/* room for ş / g descenders inside the reveal mask */
+.spl-l{padding-bottom:.24em;margin-bottom:-.16em}

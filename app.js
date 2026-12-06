@@ -686,12 +686,15 @@ async function wipeAccount(){
   }catch(e){toast('Silinemedi, tekrar dene')}
 }
 const UN=/^[a-z0-9_.]{3,24}$/;
+// "Burak Güney" → "burak_guney": Turkish letters and spaces become allowed characters
+const unNorm=v=>String(v||'').trim().replace(/^@/,'').toLocaleLowerCase('tr').replace(/ş/g,'s').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'_').replace(/[^a-z0-9_.]/g,'');
+const dbErr=(e,taken)=>e.code==='23505'?taken:e.code==='42501'||/row-level|permission/i.test(e.message||'')?'İzin yok: oturum düşmüş olabilir. Çıkış yapıp tekrar gir.':e.code==='23514'?'Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ ya da .':'Kaydedilemedi ('+(e.message||e.code||'bilinmeyen hata')+')';
 $('#acct').addEventListener('submit',async e=>{
   e.preventDefault();const fm=e.target,msg=$('#amsg')||$('#fmsg');
   const btn=fm.querySelector('[type=submit]');btn&&(btn.disabled=true);
   try{
     if(fm.id==='af'){
-      const em=fm.e.value.trim(),pw=fm.p.value,un=fm.u?fm.u.value.trim().toLowerCase():'';
+      const em=fm.e.value.trim(),pw=fm.p.value,un=fm.u?unNorm(fm.u.value):'';
       if(fm.u&&!UN.test(un))throw new Error('Kullanıcı adı 3-24 karakter olmalı: küçük harf, rakam, _ ya da .');
       if(pw.length<6)throw new Error('Şifre en az 6 karakter olmalı');
       if(fm.u){
@@ -703,7 +706,7 @@ $('#acct').addEventListener('submit',async e=>{
         if(!data.session)throw new Error('Hesap açıldı ama e-posta onayı açık. Supabase ayarından "Confirm email"i kapatmak gerekiyor.');
         cloud.user=data.user;
         const {error:pe}=await cloud.sb.from('profiles').insert({id:data.user.id,username:un});
-        if(pe)throw new Error(pe.code==='23505'?'Bu kullanıcı adı alınmış, başka bir tane dene':'Profil oluşturulamadı');
+        if(pe)throw new Error(dbErr(pe,'Bu kullanıcı adı alınmış, başka bir tane dene'));
         cloud.profile={id:data.user.id,username:un};
         await pushAll();await loadFriends();openAccount();render();toast('Hesabın hazır');
       }else{
@@ -712,9 +715,14 @@ $('#acct').addEventListener('submit',async e=>{
         sheetClose($('#acct'));toast('Giriş yapıldı');
       }
     }else if(fm.id==='pf'){
-      const un=fm.u.value.trim().toLowerCase();if(!UN.test(un))throw new Error('Kullanıcı adı 3-24 karakter olmalı: küçük harf, rakam, _ ya da .');
-      const {error}=await cloud.sb.from('profiles').insert({id:cloud.user.id,username:un});
-      if(error)throw new Error(error.code==='23505'?'Bu kullanıcı adı alınmış':'Kaydedilemedi');
+      const un=unNorm(fm.u.value);if(!UN.test(un))throw new Error('Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ ya da .');
+      const {data:sd}=await cloud.sb.auth.getSession();const su=sd&&sd.session&&sd.session.user;
+      if(!su||su.is_anonymous)throw new Error('Önce giriş yapman gerekiyor. Google ile ya da e-postayla giriş yap, sonra kullanıcı adını seç.');
+      const {data:ex}=await cloud.sb.from('profiles').select('id').eq('username',un).maybeSingle().then(r=>r,()=>({data:null}));
+      if(ex&&ex.id!==su.id)throw new Error('Bu kullanıcı adı alınmış, başka bir tane dene');
+      // upsert: a half-created profile row from an earlier try must not block saving
+      const {error}=await cloud.sb.from('profiles').upsert({id:su.id,username:un},{onConflict:'id'});
+      if(error)throw new Error(dbErr(error,'Bu kullanıcı adı alınmış, başka bir tane dene'));
       cloud.profile={id:cloud.user.id,username:un};await pullOwn();await pushAll();await loadFriends();openAccount();render();
     }else if(fm.id==='ff2'){
       const un=$('#fu').value.trim().toLowerCase().replace(/^@/,'');if(!un)return;
@@ -725,7 +733,7 @@ $('#acct').addEventListener('submit',async e=>{
       if(error&&error.code!=='23505')throw new Error('Eklenemedi');
       await loadFriends();openAccount();toast(`@${p.username} eklendi`);buzz();
     }
-  }catch(err){if(msg)msg.textContent=err.message||'Bir sorun oldu';btn&&(btn.disabled=false)}
+  }catch(err){const t=err.message||'Bir sorun oldu';if(msg)msg.textContent=t;toast(t);btn&&(btn.disabled=false)}
 });
 
 /* ---------- welcome ---------- */
