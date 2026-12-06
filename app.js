@@ -789,10 +789,7 @@ async function openTara(keep){
   }else{
     d.innerHTML=`<div class="scroll tpage">
     <form class="tsr" id="tsr"><label>${I.mag}<input type="search" id="tq" enterkeyhint="search" placeholder="Albüm ara" autocomplete="off" aria-label="Albüm ara"></label></form>
-    <div class="tt"><i class="led"></i>
-      <button type="button" class="plat" data-t="scan" aria-label="Taramak için dokun"><span class="mat"><span class="tlab"><svg viewBox="0 0 200 200"><defs><path id="tarc" d="M100,100 m-58,0 a58,58 0 1,1 116,0 a58,58 0 1,1 -116,0"/></defs><text><textPath href="#tarc" startOffset="0">TARAMAK İÇİN DOKUN · TARAMAK İÇİN DOKUN ·</textPath></text></svg></span><i class="spd"></i></span></button>
-      <svg class="arm" viewBox="0 0 100 100" aria-hidden="true"><circle cx="78" cy="16" r="7.5" class="ab"/><circle cx="78" cy="16" r="2.6" class="ac"/><path d="M78 16 L80 58 L70 74" class="al"/><rect x="63.5" y="71" width="9" height="13" rx="2" transform="rotate(30 68 77)" class="ah"/></svg>
-    </div>
+    <button type="button" class="vin tvin" data-t="scan" aria-label="Taramak için dokun"><div class="vdisc"><svg class="tring" viewBox="0 0 200 200"><defs><path id="tarc" d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0"/></defs><text><textPath href="#tarc">TARAMAK İÇİN DOKUN · TARAMAK İÇİN DOKUN · TARAMAK İÇİN DOKUN ·</textPath></text></svg><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></button>
     <div class="ths"><h3>Son tarananlar</h3>${l.length?'<button type="button" data-t="all">Tümü</button>':''}</div>
     ${l.length?`<div class="trow">${l.slice(0,12).map((o,i)=>`<button type="button" class="trc" data-s="${o.id}"><span class="tdisc"><span style="animation-delay:-${(i*1.7)%9}s">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><i></i></span><b>${name(o)}</b><span>${sub(o)}</span></button>`).join('')}</div>`:'<p class="tempty">Taradığın plaklar burada görünecek.</p>'}
     </div>`;

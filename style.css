@@ -612,3 +612,14 @@ html .ni.scan i{width:auto;height:auto;background:none;box-shadow:none;color:inh
 html .ni.scan{width:auto}
 html .ni.scan svg.rec{width:24px;height:24px}
 @media (prefers-reduced-motion:reduce){.ni.scan svg.rec{animation:none}}
+
+/* Tara: just a realistic record */
+.tvin{display:block;margin:26px auto 0;width:min(80vw,330px);border:0;padding:0;background:none;opacity:1;transform:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tvin .vdisc{animation:vspin 8s linear infinite}
+.tvin.go .vdisc{animation-duration:1.2s}
+.tvin:active{transform:scale(.985)}
+.tvin .tring{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.tvin .tring text{font:600 8.6px Geist,system-ui,sans-serif;letter-spacing:2.6px;fill:rgba(255,255,255,.62)}
+.tvin .vlab .hole{background:var(--bg)}
+@media(orientation:landscape) and (max-height:540px){.tvin{width:min(62vh,300px)}}
+@media (prefers-reduced-motion:reduce){.tvin .vdisc{animation:none}}
