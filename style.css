@@ -487,3 +487,13 @@ dialog.camd::backdrop{background:#000}
 .ni .nav-av img{width:24px;height:24px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px var(--bg2),0 0 0 2.5px var(--line)}
 .ni.has[aria-current] .av img{box-shadow:0 0 0 1.5px var(--bg2),0 0 0 3px var(--accent)}
 .foot{height:30px}
+
+/* sign-in page uses the opening look */
+.welcome .wtop{justify-content:center;animation:rise .8s var(--ease) both}
+.welcome .hicon,.welcome .hname{opacity:1;transform:none}
+.welcome .wart{min-height:0}
+.welcome .vin{width:min(76vw,320px,40vh);margin:0;opacity:1;transform:none;animation:rise 1s var(--ease) .1s both}
+.welcome .vdisc{animation:vspin 1.8s linear infinite}
+.welcome .wtxt{text-align:center}
+.welcome .wtxt h1{font-size:clamp(28px,8vw,36px)}
+@media (prefers-reduced-motion:reduce){.welcome .vdisc{animation:none}}

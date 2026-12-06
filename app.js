@@ -346,6 +346,24 @@ function cleanWords(t){
   const stop=new Set(['THE','AND','STEREO','MONO','RECORDS','RECORD','VINYL','SIDE','LP','RPM','WITH','FEAT','PRESENTS']);
   return [...new Set(t.replace(/[^\p{L}\p{N}' ]+/gu,' ').split(/\s+/).filter(w=>w.length>=3&&/\p{L}/u.test(w)&&!stop.has(w.toUpperCase())))].slice(0,10);
 }
+/* cover / label recognition through the plak-tani function (Gemini). Silent fallback to OCR when unavailable. */
+async function aiFind(img,mode){
+  if(!cloud.sb||!cloud.user)return null;
+  try{
+    const b=await shrink(img,1024);const data=await b64(b);
+    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:{image:data,mode}}),new Promise(res=>setTimeout(()=>res({error:'timeout'}),20000))]);
+    if(r.error||!r.data||r.data.error)return null;
+    return r.data;
+  }catch{return null}
+}
+async function byFields(o){
+  const q=(k,v)=>v?`${k}:"${luq(v)}"`:'';const v='format:*vinyl*';
+  const tries=[];
+  if(o.catno)tries.push([q('catno',o.catno),q('artist',o.artist)].filter(Boolean).join(' AND '));
+  if(o.title&&o.artist)tries.push(`${q('release',o.title)} AND ${q('artist',o.artist)} AND ${v}`,`${q('release',o.title)} AND ${q('artist',o.artist)}`);
+  for(const t of tries){const j=await mb('release?limit=25&query='+encodeURIComponent(t)).catch(()=>({}));if((j.releases||[]).length)return j.releases}
+  return o.artist||o.title?byText(`${o.artist} ${o.title}`):[];
+}
 async function photoFind(file,opt={}){
   const msg=$('#mqMsg'),res=$('#res');res.innerHTML='';
   let small;try{small=await shrink(file,1600)}catch(e){msg.textContent=e.message;return}
@@ -361,6 +379,18 @@ async function photoFind(file,opt={}){
       const list=await byBarcode(code);
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       msg.textContent=`Barkod okundu (${code}) ama kayıtlı baskı bulunamadı. Ön kapağı çekip tekrar dene ya da elle doldur.`;$('#mq').value=code;return;
+    }
+    if(cloud.user){
+      msg.textContent=opt.noCover?'Etiket tanınıyor…':'Kapak tanınıyor…';
+      const ai=await aiFind(small,opt.noCover?'label':'cover');
+      if(ai&&(ai.title||ai.catno||ai.barcode)){
+        let list=ai.barcode?await byBarcode(ai.barcode).catch(()=>[]):[];
+        if(!list.length)list=await byFields(ai);
+        $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
+        if(list.length){showList(list.slice(1,10));await pickId(list[0].id);msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} bulundu. Baskın farklıysa aşağıdan seç.`;return}
+        ['artist','title','year'].forEach(k=>ai[k]&&setField(k,ai[k]));
+        msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı bulunamadı. Bilgileri forma yazdım.`;return;
+      }
     }
     msg.textContent='Barkod yok, kapaktaki yazı okunuyor…';
     const text=await readText(small,p=>{msg.textContent=`Kapaktaki yazı okunuyor… %${p}`});
