@@ -125,6 +125,8 @@ function openForm(id){
   const f=$('#frm');
   f.innerHTML=`<form id="ff" novalidate><button class="x" type="button" data-act="close" aria-label="Kapat">×</button><h2>${r?'Plağı düzenle':'Yeni plak'}</h2>
   <div class="fg">
+   <label class="btn red cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Fotoğrafını çek, bilgileri getirsin<input type="file" id="snap" accept="image/*" capture="environment" hidden></label>
+   <p class="hint">Arka kapaktaki barkodu çekersen baskıyı birebir bulur. Barkod yoksa ön kapağı çek, üstündeki yazıdan arar.</p>
    <div class="srch"><input id="mq" type="search" enterkeyhint="search" placeholder="Plak ara: sanatçı, albüm ya da barkod" aria-label="Plak ara"><button class="btn pri" type="button" id="mqBtn">Ara</button></div>
    <p class="hint" id="mqMsg">Bulduğun baskıya dokun; kapak, yıl, plak şirketi ve parçalar dolar. İstersen elle de doldurabilirsin.</p>
    <div class="res" id="res"></div>
@@ -134,7 +136,6 @@ function openForm(id){
   <label class="w">Notlar<textarea name="notes" rows="3">${esc(draft.notes||'')}</textarea></label></div>
   <div class="acts" style="padding:18px 0 0"><button class="btn" type="button" data-act="close">Vazgeç</button><button class="btn pri" type="submit">Kaydet</button></div></form>`;
   f.showModal();
-  if(!r)setTimeout(()=>$('#mq')&&$('#mq').focus(),50);
 }
 const formVals=()=>{const fd=new FormData($('#ff'));for(const [k,v] of fd)if(typeof v==='string')draft[k]=v.trim();return draft};
 function setField(k,v){const el=$('#ff').elements[k];if(el&&v!=null&&v!==''){el.value=String(v);draft[k]=String(v)}}
@@ -145,6 +146,7 @@ $('#frm').addEventListener('click',e=>{
 });
 $('#frm').addEventListener('keydown',e=>{if(e.target.id==='mq'&&e.key==='Enter'){e.preventDefault();search()}});
 $('#frm').addEventListener('change',async e=>{
+  if(e.target.id==='snap'&&e.target.files[0]){const f=e.target.files[0];e.target.value='';return photoFind(f)}
   if(e.target.id!=='img'||!e.target.files[0])return;
   try{const small=await shrink(e.target.files[0],1000);await setCover(small)}catch(err){toast(err.message)}
 });
@@ -184,27 +186,42 @@ async function search(){
   if(!navigator.onLine){msg.textContent='Plak arama için internet gerekiyor.';return}
   msg.textContent='Aranıyor…';res.innerHTML='';
   const digits=q.replace(/\D/g,'');
-  const query=/^\d{8,14}$/.test(digits)&&digits.length===q.replace(/\s/g,'').length?`barcode:${digits}`:`(${luq(q)}) AND format:*vinyl*`;
   try{
-    let j=await mb('release?limit=25&query='+encodeURIComponent(query));
-    let list=j.releases||[];
-    if(!list.length&&!query.startsWith('barcode')){j=await mb('release?limit=25&query='+encodeURIComponent(luq(q)));list=j.releases||[]}
+    const list=/^\d{8,14}$/.test(digits)&&digits.length===q.replace(/\s/g,'').length?await byBarcode(digits):await byText(q);
     if(!list.length){msg.textContent='Sonuç yok. Yazımı değiştirip tekrar dene ya da elle doldur.';return}
     msg.textContent=`${list.length} baskı bulundu. Seninkine dokun.`;
-    res.innerHTML=list.map(x=>{
+    showList(list);
+  }catch(err){msg.textContent=err.message||'Arama yapılamadı.'}
+}
+async function byBarcode(code){
+  const j=await mb('release?limit=25&query='+encodeURIComponent('barcode:'+code));
+  let l=j.releases||[];
+  if(!l.length&&code.length===12){const k=await mb('release?limit=25&query='+encodeURIComponent('barcode:0'+code));l=k.releases||[]}
+  if(!l.length&&code.length===13&&code[0]==='0'){const k=await mb('release?limit=25&query='+encodeURIComponent('barcode:'+code.slice(1)));l=k.releases||[]}
+  return l;
+}
+async function byText(q){
+  let j=await mb('release?limit=25&query='+encodeURIComponent(`(${luq(q)}) AND format:*vinyl*`));
+  if(!(j.releases||[]).length)j=await mb('release?limit=25&query='+encodeURIComponent(luq(q)));
+  return j.releases||[];
+}
+function showList(list){
+    $('#res').innerHTML=list.map(x=>{
       const ar=(x['artist-credit']||[]).map(a=>a.name+(a.joinphrase||'')).join('');
       const fm=[...new Set((x.media||[]).map(m=>m.format).filter(Boolean))].join(', ');
       const lab=(x['label-info']||[])[0]||{};
       const sub=[x.date&&x.date.slice(0,4),x.country,fm,lab.label&&lab.label.name,lab['catalog-number']].filter(Boolean).join(' · ');
       return `<button type="button" class="ri" data-mbid="${esc(x.id)}"><div class="th" style="background-image:url('${esc(CAA+x.id+'/front-250')}')"></div><div><b>${esc(x.title)} — ${esc(ar)}</b><span>${esc(sub)}</span></div></button>`;
     }).join('');
-  }catch(err){msg.textContent=err.message||'Arama yapılamadı.'}
 }
 async function pick(el){
   if(el.getAttribute('aria-busy')==='true')return;
-  el.setAttribute('aria-busy','true');const msg=$('#mqMsg');msg.textContent='Baskı bilgileri alınıyor…';
+  el.setAttribute('aria-busy','true');
+  const ok=await pickId(el.dataset.mbid);if(ok)$('#res').innerHTML='';else el.removeAttribute('aria-busy');
+}
+async function pickId(id){
+  const msg=$('#mqMsg');msg.textContent='Baskı bilgileri alınıyor…';
   try{
-    const id=el.dataset.mbid;
     const x=await mb(`release/${encodeURIComponent(id)}?inc=artist-credits+labels+recordings+release-groups+genres+tags`);
     setField('artist',(x['artist-credit']||[]).map(a=>a.name+(a.joinphrase||'')).join(''));
     setField('title',x.title);
@@ -217,7 +234,7 @@ async function pick(el){
     setField('format',fm.length?(x.media.length>1?x.media.length+'×':'')+fm.join(', '):'');
     const g=[...(x.genres||[]),...(rg.genres||[])].sort((a,b)=>(b.count||0)-(a.count||0))[0];
     if(g)setField('genre',g.name.replace(/\b\w/g,c=>c.toUpperCase()));
-    draft.barcode=x.barcode||'';draft.mbid=id;
+    draft.barcode=x.barcode||draft.barcode||'';draft.mbid=id;
     const tracks=(x.media||[]).flatMap(m=>(m.tracks||[]).map(t=>`${t.number||t.position}  ${t.title}`));
     if(tracks.length)setField('tracks',tracks.join('\n'));
     msg.textContent='Bilgiler dolduruldu. Kapak yükleniyor…';
@@ -225,9 +242,61 @@ async function pick(el){
       const r=await fetch(CAA+encodeURIComponent(id)+'/front-500');
       if(!r.ok)throw 0;
       await setCover(await r.blob());msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
-    }catch{msg.textContent='Bilgiler dolduruldu; bu baskının kapağı bulunamadı, fotoğrafını çekebilirsin.'}
-    $('#res').innerHTML='';buzz();
-  }catch(err){msg.textContent=err.message||'Bilgiler alınamadı.';el.removeAttribute('aria-busy')}
+    }catch{
+      if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
+      else msg.textContent='Bilgiler dolduruldu; bu baskının kapağı bulunamadı, fotoğrafını çekebilirsin.'}
+    buzz();return true;
+  }catch(err){msg.textContent=err.message||'Bilgiler alınamadı.';return false}
+}
+
+/* ---------- photo: barcode first, then cover text ---------- */
+const loaded={};
+function loadScript(src){return loaded[src]||(loaded[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loaded[src];rej(new Error('Gerekli dosya indirilemedi; internetini kontrol et'))};document.head.appendChild(s)}))}
+async function readBarcode(blob){
+  await loadScript('vendor/zxing-reader.js');
+  const Z=window.ZXingWASM;
+  Z.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('vendor/'+p,location.href).href:pre+p},fireImmediately:true});
+  const r=await Z.readBarcodes(blob,{tryHarder:true,maxNumberOfSymbols:4});
+  const hit=r.map(x=>String(x.text||'').replace(/\D/g,'')).find(t=>t.length>=8&&t.length<=14);
+  return hit||'';
+}
+async function readText(blob,onp){
+  await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js');
+  const w=await Tesseract.createWorker(['eng','tur'],1,{logger:m=>{if(m.status==='recognizing text')onp(Math.round(m.progress*100))}});
+  try{const {data}=await w.recognize(blob);return data.text||''}finally{w.terminate()}
+}
+function cleanWords(t){
+  const stop=new Set(['THE','AND','STEREO','MONO','RECORDS','RECORD','VINYL','SIDE','LP','RPM','WITH','FEAT','PRESENTS']);
+  return [...new Set(t.replace(/[^\p{L}\p{N}' ]+/gu,' ').split(/\s+/).filter(w=>w.length>=3&&/\p{L}/u.test(w)&&!stop.has(w.toUpperCase())))].slice(0,10);
+}
+async function photoFind(file){
+  const msg=$('#mqMsg'),res=$('#res');res.innerHTML='';
+  let small;try{small=await shrink(file,1600)}catch(e){msg.textContent=e.message;return}
+  draft._photo=await shrink(small,1000).catch(()=>small);draft._photoBack=false;
+  $('#pv').innerHTML=cover(draft,URL.createObjectURL(small));
+  if(!navigator.onLine){msg.textContent='Fotoğrafla bulmak için internet gerekiyor. Fotoğrafı kapak olarak koydum.';await setCover(draft._photo);return}
+  try{
+    msg.textContent='Barkod aranıyor…';
+    const code=await readBarcode(small).catch(()=>'');
+    if(code){
+      draft._photoBack=true;$('#pv').innerHTML=cover(draft);
+      msg.textContent=`Barkod okundu (${code}). Baskı aranıyor…`;
+      const list=await byBarcode(code);
+      if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
+      msg.textContent=`Barkod okundu (${code}) ama kayıtlı baskı bulunamadı. Ön kapağı çekip tekrar dene ya da elle doldur.`;$('#mq').value=code;return;
+    }
+    msg.textContent='Barkod yok, kapaktaki yazı okunuyor…';
+    const text=await readText(small,p=>{msg.textContent=`Kapaktaki yazı okunuyor… %${p}`});
+    const words=cleanWords(text);
+    if(!words.length){msg.textContent='Kapakta okunabilir yazı bulunamadı. Arka kapaktaki barkodu çekmeyi dene ya da adını yaz.';return}
+    $('#mq').value=words.join(' ');
+    msg.textContent='Okunan yazıyla aranıyor…';
+    const list=await byText(words.join(' '));
+    if(!list.length){msg.textContent='Eşleşen plak bulunamadı. Arama kutusundaki yazıyı düzeltip Ara\'ya bas.';return}
+    const top=list[0],second=list[1];
+    if((top.score||0)>=95&&(!second||(second.score||0)<top.score)){showList(list.slice(1,8));await pickId(top.id);msg.textContent+=' Yanlışsa aşağıdan doğrusunu seç.';return}
+    showList(list);msg.textContent='Kapaktan bulunan olası plaklar. Seninkine dokun.';
+  }catch(err){msg.textContent=err.message||'Fotoğraftan bulunamadı.'}
 }
 
 /* ---------- backup / restore / CSV ---------- */
