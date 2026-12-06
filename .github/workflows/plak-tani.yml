@@ -1,0 +1,24 @@
+name: Gemini fonksiyonunu kur
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/plak-tani/**']
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wagogmqayrfkzzuphcwc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Gemini anahtarını Supabase'e koy (GitHub'a eklendiyse)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        if: env.GEMINI_API_KEY != ''
+        run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF"
+      - name: plak-tani fonksiyonunu kur
+        run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api
