@@ -52,7 +52,42 @@ const pick = (o: Record<string, unknown>) => {
 const parseJson = (t: string) => { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; };
 
 // barcode → release, using Gemini with Google Search grounding
+// exact barcode search in the big community record archive (needs PLAK_DB_TOKEN secret, free personal token)
+async function archiveLookup(code: string) {
+  const tok = Deno.env.get("PLAK_DB_TOKEN");
+  if (!tok) return null;
+  const vars = [...new Set([code, code.replace(/^0+/, ""), code.length === 12 ? "0" + code : ""].filter((v) => v.length >= 8))];
+  const H = { "User-Agent": "BuPlak/1.0 +https://beguney.github.io/bu-plak/", Authorization: `Discogs token=${tok}` };
+  for (const v of vars) {
+    const r = await fetch(`https://api.discogs.com/database/search?type=release&per_page=10&barcode=${v}`, { headers: H }).catch(() => null);
+    if (!r || !r.ok) continue;
+    const j = await r.json().catch(() => null);
+    const res = (j?.results || []) as Record<string, unknown>[];
+    if (!res.length) continue;
+    const vinyl = res.find((x) => ((x.format as string[]) || []).some((f) => /vinyl|lp/i.test(f))) || res[0];
+    const [artist, ...rest] = String(vinyl.title || "").split(" - ");
+    const clean = (s: string) => s.replace(/\s*\(\d+\)$/, "").trim(); // "Artist (2)" → "Artist"
+    let cover = "";
+    const img = String(vinyl.cover_image || "");
+    if (img && !/spacer\.gif/.test(img)) {
+      const ir = await fetch(img, { headers: { "User-Agent": H["User-Agent"] } }).catch(() => null);
+      if (ir && ir.ok) {
+        const b = new Uint8Array(await ir.arrayBuffer());
+        if (b.length < 1_500_000) { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); cover = "data:" + (ir.headers.get("content-type") || "image/jpeg") + ";base64," + btoa(s); }
+      }
+    }
+    return {
+      artist: clean(artist || ""), title: rest.join(" - ").trim(), label: String(((vinyl.label as string[]) || [])[0] || ""),
+      catno: String(vinyl.catno || ""), year: String(vinyl.year || ""), barcode: code, confidence: 1, exact: true, source: "arsiv",
+      genre: String(((vinyl.style as string[]) || (vinyl.genre as string[]) || [])[0] || ""), cover,
+    };
+  }
+  return null;
+}
+
 async function barcodeLookup(code: string, key: string) {
+  const a = await archiveLookup(code).catch(() => null);
+  if (a && a.title) return json(a);
   // shops usually list the 12-digit UPC; scanners often give the 13-digit EAN with a leading 0
   const vars = [...new Set([code, code.replace(/^0+/, ""), code.length === 12 ? "0" + code : ""].filter((v) => v.length >= 8))];
   const prompt = `Find the music release (vinyl LP, CD or cassette) whose barcode (UPC / EAN) is ${vars.map((v) => `"${v}"`).join(" or ")}.
@@ -83,14 +118,17 @@ Deno.serve(async (req) => {
 
   // no daily cap of our own (Burak's choice); Gemini's free quota is the only limit
 
-  const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key) return json({ error: "nokey" }, 500);
+  const key = Deno.env.get("GEMINI_API_KEY") || "";
 
   let body: { image?: string; mode?: string; barcode?: string };
   try { body = await req.json(); } catch { return json({ error: "body" }, 400); }
   const code = String(body.barcode || "").replace(/\D/g, "").slice(0, 14);
   const img = String(body.image || "").replace(/^data:image\/\w+;base64,/, "");
-  if (!img && code.length >= 8) return barcodeLookup(code, key);
+  if (!img && code.length >= 8) {
+    if (!key) { const a = await archiveLookup(code).catch(() => null); return a && a.title ? json(a) : json({ error: "nokey" }, 500); }
+    return barcodeLookup(code, key);
+  }
+  if (!key) return json({ error: "nokey" }, 500);
   if (!img || img.length > 2_800_000) return json({ error: "image" }, 400);
   const hint = (code ? `A barcode (${code}) is printed on it; do NOT identify the album from that number, only from the visible text and artwork. ` : "") + (body.mode === "label" ? "This photo is most likely the centre label of the disc." : body.mode === "back" ? "This photo is most likely the back cover." : "This photo is most likely the front cover.");
 

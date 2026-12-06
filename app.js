@@ -466,10 +466,19 @@ async function photoFind2(small,opt,msg,res){
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       draft.barcode=code;
       msg.textContent=`Barkod (${code}) kayıtlarda yok. İnternette aranıyor…`;
-      msg.textContent=`Barkod (${code}) kayıtlarda yok. Google'da aranıyor…`;
+      msg.textContent=`Barkod (${code}) kayıtlarda yok. Plak arşivinde ve internette aranıyor…`;
       let ai=await aiFind(null,'',code);const g=ai&&ai.err?ai.err.replace(/\.$/,''):(ai&&ai.title?'':'Google\'da da bulunamadı');
       if(!ai||ai.err||!ai.title){msg.textContent=`Barkod (${code}): ${g}. Arka kapaktaki yazılardan tanınıyor…`;const a2=await aiFind(small,'back',code);
         if(a2&&!a2.err&&a2.title)ai=a2;else{ai={err:`${g}; arka kapaktan da tanınamadı${a2&&a2.err?' ('+a2.err.replace(/\.$/,'')+')':''}`}}}
+      if(ai&&!ai.err&&ai.source==='arsiv'&&ai.title){
+        // exact barcode hit in the big record archive
+        const list=await byFields(ai).catch(()=>[]);const hit=list.find(r=>bcMatch(r,code));
+        if(hit){showList(list.filter(r=>r!==hit).slice(0,9));await pickId(hit.id)}
+        else{['artist','title','year','label','catno','genre'].forEach(k=>ai[k]&&setField(k,ai[k]));
+          if(ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}
+          if(list.length)showList(list.slice(0,9))}
+        draft.barcode=code;$('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
+        msg.textContent=`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+')':''}.`;return}
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
