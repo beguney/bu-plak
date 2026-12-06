@@ -741,7 +741,7 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 /* iOS 26+/27 home-screen apps blur a band below the status bar (WebKit bug 301994).
    Keep every top control below that band in portrait standalone mode. */
 @media (display-mode:standalone) and (orientation:portrait){
-  :root{--tb:max(calc(env(safe-area-inset-top) + 19px),77px)}
+  :root{--tb:max(env(safe-area-inset-top),50px)}
   .app{padding-top:var(--tb)}
   dialog.sheet{padding-top:var(--tb)}
   .welcome{padding-top:calc(var(--tb) + 6px)}
