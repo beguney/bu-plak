@@ -224,6 +224,21 @@ async function wikiStory(r){
       if(s.extract)return{text:s.extract,url:s.content_urls?.mobile?.page||s.content_urls?.desktop?.page,lang:L};
     }
   }return null}
+function fitClamp(el,host){if(!el||!el.offsetParent)return;el.classList.add('ck');host=host||el;requestAnimationFrame(()=>{
+  if(el.scrollHeight<=el.clientHeight+2){host.classList.add('open','nc');return}
+  const b=document.createElement('button');b.type='button';b.className='rmore';b.textContent='Devamını oku +';
+  b.onclick=e=>{e.stopPropagation();const o=host.classList.toggle('open');b.textContent=o?'Daha az göster':'Devamını oku +'};el.after(b)})}
+function trActs(pane,am){
+  const kv=pane&&pane.querySelector('.kv.tk');if(!kv)return;const n=kv.querySelectorAll('.r.tr').length;
+  if(!pane.querySelector('.tcount')){const h=document.createElement('h3');h.className='tcount';kv.before(h)}
+  pane.querySelector('.tcount').textContent=n+' parça';
+  let a=pane.querySelector('.tacts');if(!a){a=document.createElement('div');a.className='tacts';kv.after(a)}
+  const open=kv.classList.contains('all');kv.classList.toggle('clip',n>4&&!open);
+  a.innerHTML=(n>4?`<button type="button" class="tmore">${open?'Daha az göster':'Tüm parçalar'}</button>`:'')+(am?`<a class="tmore" href="${esc(am)}" target="_blank" rel="noopener">Apple Music'te çal</a>`:'');
+  a.dataset.am=am||a.dataset.am||'';if(!am&&a.dataset.am)a.insertAdjacentHTML('beforeend',`<a class="tmore" href="${esc(a.dataset.am)}" target="_blank" rel="noopener">Apple Music'te çal</a>`);
+  const b=a.querySelector('button.tmore');if(b)b.onclick=()=>{kv.classList.toggle('all');trActs(pane);if(!kv.classList.contains('all'))kv.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  a.hidden=!a.children.length;
+}
 let pvA=null,pvB=null;
 function pvStop(){if(pvA){pvA.pause();pvA=null}if(pvB){pvB.classList.remove('pl');pvB=null}}
 function pvPlay(b,u){if(pvB===b){pvStop();return}pvStop();pvA=new Audio(u);pvB=b;b.classList.add('pl');pvA.play().catch(()=>{pvStop();toast('Önizleme çalınamadı')});pvA.onended=pvStop}
@@ -234,25 +249,25 @@ async function enrich(d,r){
   const pane=d.querySelector('[data-pane=a]');
   if(it&&pane){
     let rows=[...pane.querySelectorAll('.r.tr')];
-    if(!rows.length){const kv=pane.querySelector('.kv .none')?.closest('.kv');if(kv){kv.innerHTML=it.songs.map((s,i)=>`<div class="r tr" data-ti="${i}"><span class="n">${i+1}</span><span class="trn">${esc(s.trackName)}</span><span class="du"></span></div>`).join('');rows=[...kv.querySelectorAll('.r.tr')]}}
+    if(!rows.length){const kv=pane.querySelector('.kv .none')?.closest('.kv');if(kv){kv.classList.add('tk');kv.innerHTML=it.songs.map((s,i)=>`<div class="r tr" data-ti="${i}"><span class="n">${i+1}</span><span class="trn"><b>${esc(s.trackName)}</b><small>${esc(s.artistName||r.artist)}</small></span><span class="du"></span></div>`).join('');rows=[...kv.querySelectorAll('.r.tr')]}}
     const used=new Set();
-    rows.forEach((row,i)=>{const t=nrm(row.querySelector('.trn')?.textContent);if(!t)return;
+    rows.forEach((row,i)=>{const t=nrm(row.querySelector('.trn b')?.textContent);if(!t)return;
       let s=it.songs.find(z=>!used.has(z)&&nrm(z.trackName)===t)||it.songs.find(z=>!used.has(z)&&(nrm(z.trackName).startsWith(t)||t.startsWith(nrm(z.trackName))));
       if(!s&&rows.length===it.songs.length)s=it.songs[i];if(!s)return;used.add(s);
       const du=row.querySelector('.du');if(du&&!du.textContent&&s.trackTimeMillis)du.textContent=mss(s.trackTimeMillis);
       if(s.previewUrl){const b=document.createElement('button');b.type='button';b.className='pvb';b.setAttribute('aria-label','30 saniye dinle');
         b.innerHTML='<svg class="p" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><svg class="s" viewBox="0 0 24 24"><rect x="7" y="6" width="3.6" height="12" rx="1" fill="currentColor"/><rect x="13.4" y="6" width="3.6" height="12" rx="1" fill="currentColor"/></svg>';
         b.addEventListener('click',e=>{e.stopPropagation();pvPlay(b,s.previewUrl)});row.prepend(b);row.classList.add('hp')}});
-    if(it.url&&rows.length){const n=document.createElement('p');n.className='pvn';n.innerHTML=`30 saniyelik önizlemeler Apple Music'ten · <a href="${esc(it.url)}" target="_blank" rel="noopener">Albümü aç</a>`;pane.appendChild(n)}
+    if(it.url&&rows.length)trActs(pane,it.url);
   }
   const st=d.querySelector('.story');
-  if(wk&&st){st.innerHTML=`<h3>Albüm hikâyesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false}
+  if(wk&&st){st.classList.remove('open');st.innerHTML=`<h3>Albüm hikâyesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false;fitClamp(st.querySelector('p'),st)}
 }
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
-  const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
+  const chips=[r.year,...String(r.genre||'').split(/\s*[,/]\s*/)].map(x=>String(x||'').trim()).filter(Boolean);
   const relD=r.released&&/^\d{4}-\d{2}-\d{2}$/.test(r.released)?new Date(r.released).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):r.released;
-  const ed=[['Çıkış',relD||r.pressYear],['Renk',r.color],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
+  const ed=[['Çıkış',[relD||r.pressYear,r.country].filter(Boolean).join(', ')],['Renk',r.color],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
   const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{let du='';const q=t.match(/\s+\(?(\d{1,2}:\d{2})\)?$/);if(q){du=q[1];t=t.slice(0,q.index)}const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2],du]:['',t,du]});
   const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
@@ -263,21 +278,20 @@ function openDet(id){
     ${r.want&&!ro?`<div class="listen ow"><button type="button" class="lbtn own" data-act="own" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Aldım, koleksiyona ekle</span></button></div>`:''}
     ${listenRow()}
     <div class="pills" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="a">Albüm</button><button type="button" role="tab" aria-selected="false" data-tab="b">Baskı</button><button type="button" role="tab" aria-selected="false" data-tab="c">Notlar</button></div>
-    <div data-pane="a">${alb.length?kv(alb):''}${tr.length?`<div class="kv">${tr.map(([n,t,du],i)=>`<div class="r tr" data-ti="${i}"><span class="n">${esc(n)}</span><span class="trn">${esc(t)}</span><span class="du">${esc(du)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}</div>
-    <div data-pane="b" hidden>${ed.length?kv(ed):'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}${r.relNotes?`<div class="kv"><div class="r txt">${esc(r.relNotes)}</div></div>`:''}</div>
+    <div data-pane="a">${chips.length?`<div class="chips" lang="en">${chips.map(c=>`<span>${esc(c)}</span>`).join('')}</div>`:''}${tr.length?`<div class="kv tk">${tr.map(([n,t,du],i)=>`<div class="r tr" data-ti="${i}"><span class="n">${esc(n)}</span><span class="trn"><b>${esc(t)}</b><small>${esc(r.artist)}</small></span><span class="du">${esc(du)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}<div class="story" hidden></div></div>
+    <div data-pane="b" hidden>${ed.length||r.relNotes?`<div class="bcard">${ed.length?kv(ed):''}${r.relNotes?`<p class="bnote" role="button" tabindex="0">${esc(r.relNotes)}</p>`:''}</div>`:'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}</div>
     <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
     ${ro?`<div style="height:96px"></div>${FAB(`type="button" data-act="copy" data-w="" data-id="${esc(r.id)}"`,`type="button" data-act="copy" data-w="1" data-id="${esc(r.id)}"`)}`:''}
-    <div class="story" hidden></div>
     ${r.srcUrl?`<p class="srcp">${SRCNOTE(r.srcUrl)}</p>`:''}
     ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>`}
    </div></div></div>`;
-  d.showModal();buzz();enrich(d,r);
+  d.showModal();buzz();trActs(d.querySelector('[data-pane=a]'));enrich(d,r);
   if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
 }
 $('#det').addEventListener('click',async e=>{
   const d=$('#det');
   const t=e.target.closest('[data-tab]');
-  if(t){d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===t));d.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);buzz();return}
+  if(t){d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===t));d.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);d.querySelectorAll('.bnote:not(.ck)').forEach(x=>fitClamp(x));buzz();return}
   const sv=e.target.closest('[data-svc]');
   if(sv){const r=cur().find(x=>x.id===d.dataset.id);if(r){openSvc(sv.dataset.svc,r);const l=d.querySelector('.listen');l.outerHTML=listenRow().split('<div class="svcs"')[0];d.querySelector('.svcs').hidden=true;d.querySelectorAll('[data-svc]').forEach(x=>{const on=x.dataset.svc===sv.dataset.svc;x.toggleAttribute('aria-current',on)})}return}
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -1227,12 +1241,15 @@ function initMotion(){
     startMotion();
     // iOS may need the permission call again from a tap; do it silently on the first touch if no events arrive
     // iOS only grants motion from a real tap: ask right inside the first touchend (no timers), retry on later taps until answered
-    if(needPerm()){const ask=()=>{if(motion.got||!motion.on){removeEventListener('touchend',ask,true);return}
+    if(needPerm()){const ask=e=>{if(motion.got||!motion.on){removeEventListener('touchend',ask,true);return}if(!e.target.closest||!e.target.closest('#crate'))return;
       DeviceOrientationEvent.requestPermission().then(r=>{removeEventListener('touchend',ask,true);if(r==='granted'){mSet('on');toast('Telefonu sağa sola eğ, plaklar dönsün')}else{mSet('off');stopMotion()}}).catch(()=>{})};
       addEventListener('touchend',ask,true)}
   }else setTimeout(mChip,2500);
 }
 $('#det').addEventListener('close',pvStop);
+// no pinch / double-tap zoom anywhere in the app
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
 /* ---------- greeting ---------- */
 let greeted=false;
 async function greetName(){

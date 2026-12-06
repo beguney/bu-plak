@@ -127,6 +127,9 @@ dialog[open] .disc{transform:translateX(32%) rotate(40deg)}
 .ttl h2{margin:0;font-size:26px;font-weight:600;letter-spacing:-.035em;line-height:1.15;text-wrap:balance}
 .ttl p{margin:5px 0 0;font-size:16px;color:var(--mute)}
 .pills{display:flex;justify-content:center;gap:4px;margin:26px 0 8px}
+.dt .pills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:26px 22px 12px}
+.dt .pills button{height:42px;border-radius:21px;font-size:14.5px;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.dt .pills button[aria-selected=true]{background:var(--pill);color:var(--pillink)}
 .pills button{height:32px;padding:0 16px;border-radius:16px;font-size:13px;font-weight:500;color:var(--mute);transition:background .25s,color .25s}
 .pills button[aria-selected=true]{background:var(--pill);color:var(--pillink)}
 .kv{margin:0 28px;font-size:15px}
@@ -804,3 +807,36 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .vpop button span{font-size:11.5px;font-weight:500;white-space:nowrap}
 .vpop button[aria-pressed=true]{color:var(--ink);background:var(--fill)}
 .vpop button:active{background:var(--fill)}
+/* track list: first four, then "Tüm parçalar" */
+.tcount{margin:22px 28px 2px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.kv.tk.clip .r.tr:nth-child(n+5){display:none}
+.kv.tk.clip .r.tr:nth-child(4){border-bottom:0;-webkit-mask:linear-gradient(#000 20%,transparent);mask:linear-gradient(#000 20%,transparent)}
+.tacts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 28px 0}
+.tacts[hidden]{display:none}
+.tmore{display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:20px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:none;color:var(--ink);font:inherit;font-size:14.5px;font-weight:500;text-decoration:none;cursor:pointer}
+.tmore:active{background:var(--fill)}
+/* Baskı: one soft card, no dividers, note clamped */
+.bcard{margin:6px 22px 0;padding:6px 20px;border-radius:20px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.bcard .kv{margin:0}
+.bcard .kv .r{border-bottom:0;padding:11px 0}
+.bcard .kv .r .k{color:var(--mute)}
+.bcard .kv .r .v{text-align:right}
+.bnote{margin:4px 0 12px;font-size:15px;line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;-webkit-mask:linear-gradient(#000 60%,transparent);mask:linear-gradient(#000 60%,transparent)}
+.bnote.open,.story.open p{display:block;-webkit-line-clamp:unset;-webkit-mask:none;mask:none}
+.story p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;cursor:pointer;-webkit-mask:linear-gradient(#000 55%,transparent);mask:linear-gradient(#000 55%,transparent)}
+/* Albüm: chips + tile tracks */
+.chips{display:flex;gap:8px;margin:4px 0 0;padding:0 28px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips span{flex:none;height:30px;display:inline-flex;align-items:center;padding:0 14px;border-radius:15px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.kv.tk .r.tr{border-bottom:0;padding:7px 0;gap:14px}
+.kv.tk .r.tr .n,.kv.tk .pvb{flex:none;width:40px;height:40px;margin:0;border-radius:10px;display:grid;place-items:center;padding:0;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--mute);font-size:12px}
+.kv.tk .pvb{color:var(--ink)}.kv.tk .pvb svg{width:14px;height:14px}
+.kv.tk .pvb.pl{background:var(--accent);color:#fff}
+.kv.tk .trn b{display:block;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv.tk .trn small{display:block;margin-top:1px;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story p,.bnote{cursor:default}
+.kv.tk .r.tr.hp .n{display:none}
+.crate:focus,.crate:focus-visible,.dig:focus,.dig:focus-visible{outline:none}
+html,body{touch-action:manipulation}
+.rmore{display:block;margin:0 0 12px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.story .rmore{margin:-2px 0 8px}
