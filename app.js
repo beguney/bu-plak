@@ -585,7 +585,7 @@ function showWelcome(){
   $('#wbtn').innerHTML=cloudOn()?`${g?`<button class="wb ghost" type="button" data-w="google">${OAUTH.google.i}<span>Google ile devam et</span></button>`:''}<div class="wrow"><button class="wb solid" type="button" data-w="up">Hesap aç</button><button class="wb ghost" type="button" data-w="in">Giriş yap</button></div><button class="wskip" type="button" data-w="skip">Hesapsız devam et<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`:`<button class="wb solid" type="button" data-w="skip">Başla</button>`;
   w.classList.remove('gone');requestAnimationFrame(()=>w.hidden=false);
 }
-function hideWelcome(){const w=$('#welcome');if(w.hidden)return;w.hidden=true;setTimeout(greet,500);try{localStorage.setItem('plak-welcomed','1')}catch{}setTimeout(()=>w.classList.add('gone'),600)}
+function hideWelcome(){const w=$('#welcome');if(w.hidden)return;w.hidden=true;setTimeout(greet,150);try{localStorage.setItem('plak-welcomed','1')}catch{}setTimeout(()=>w.classList.add('gone'),600)}
 $('#welcome').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;buzz();if(b.dataset.w==='skip')hideWelcome();else if(b.dataset.w==='google')oauth('google');else openAccount(b.dataset.w)});
 
 /* ---------- events ---------- */
@@ -846,7 +846,7 @@ function mLoop(){
 function startMotion(){if(motion.on)return;motion.on=true;motion.base=null;addEventListener('deviceorientation',onOrient);if(!motion.raf)motion.raf=requestAnimationFrame(mLoop);mChip();mMenu()}
 function stopMotion(){motion.on=false;removeEventListener('deviceorientation',onOrient);motion.ty=motion.tx=0;motion.y=motion.x=0;const c=$('#crate');if(c){c.style.removeProperty('--gy');c.style.removeProperty('--gx')}mChip();mMenu()}
 async function askMotion(){
-  if(needPerm()){try{const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){mSet('off');stopMotion();toast('Hareket izni verilmedi. Ayarlardan açabilirsin.');return false}}catch{return false}}
+  if(needPerm()){try{const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){mSet('off');stopMotion();toast('Hareket izni verilmedi. Ayarlardan açabilirsin.');return false}}catch{toast('Hareket izni alınamadı. Uygulamayı kapatıp açınca tekrar dene.');return false}}
   mSet('on');startMotion();return true;
 }
 function toggleMotion(){if(motion.on){mSet('off');stopMotion();toast('Eğince çevirme kapandı')}else askMotion().then(ok=>ok&&toast('Telefonu sağa sola eğ, plak dönsün'))}
@@ -874,7 +874,7 @@ async function greetName(){
   try{n=localStorage.getItem('plak-name')||''}catch{}
   if(cloud.sb){try{
     const {data}=await cloud.sb.auth.getSession();const u=data&&data.session&&data.session.user;
-    if(!u)return'';
+    if(!u)return n;
     const m=u.user_metadata||{};let full=(m.full_name||m.name||'').trim();
     if(!full){const {data:p}=await cloud.sb.from('profiles').select('username,display_name').eq('id',u.id).maybeSingle();full=p?(p.display_name||p.username||''):''}
     if(full){n=full.split(/\s+/)[0];n=n.charAt(0).toLocaleUpperCase('tr')+n.slice(1);try{localStorage.setItem('plak-name',n)}catch{}}
@@ -883,11 +883,14 @@ async function greetName(){
 }
 async function greet(){
   if(greeted)return;greeted=true;
-  const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),1500))]);
-  const g=document.createElement('div');g.className='greet';g.setAttribute('role','status');
-  g.innerHTML=n?`<span>Hoş geldin,</span> <b>${esc(n)}</b>`:'<b>Hoş geldin</b>';
-  document.body.appendChild(g);requestAnimationFrame(()=>requestAnimationFrame(()=>g.classList.add('on')));
-  setTimeout(()=>{g.classList.remove('on');setTimeout(()=>g.remove(),700)},2600);
+  const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
+  h.innerHTML='<div class="vin"><div class="vdisc"><div class="vlab"><span class="l1">Hoş geldin</span><b class="l2"></b><i class="hole"></i><span class="l3">33⅓</span><span class="l4">BuPlak</span></div></div><div class="sheen"></div></div>';
+  document.body.appendChild(h);
+  const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
+  const l2=h.querySelector('.l2');l2.textContent=n||'';l2.style.fontSize=n.length>9?'15px':n.length>6?'18px':'';
+  requestAnimationFrame(()=>h.classList.add('go'));
+  let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
+  h.addEventListener('click',end);setTimeout(end,3800);
 }
 /* ---------- boot ---------- */
 render();
