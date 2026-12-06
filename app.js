@@ -459,6 +459,9 @@ async function openFriendShelf(f){
 function closeFriendShelf(){state.friend=null;render()}
 
 /* account sheet */
+const OAUTH={google:{t:'Google ile devam et',i:'<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>'},};
+function oauthBtns(){const ps=(CFG.oauth||[]).filter(p=>OAUTH[p]);if(!ps.length)return'';return`<div class="oauth">${ps.map(p=>`<button type="button" class="obtn ${p}" data-oauth="${p}">${OAUTH[p].i}<span>${OAUTH[p].t}</span></button>`).join('')}<div class="or"><span>ya da e-postayla</span></div></div>`}
+async function oauth(p){try{const {error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)throw error}catch(e){const m=$('#amsg');if(m)m.textContent='Giriş başlatılamadı: '+(e.message||e)}}
 function openAccount(mode){
   const f=$('#acct');
   if(!cloudOn()){f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Hesap</span><span style="width:44px"></span></div><div class="scroll"><div class="empty" style="padding-top:40px"><h2>Henüz bağlı değil</h2><p>Arkadaş özelliği kuruluyor. Kurulum bitince burada giriş yapabileceksin.</p></div></div>`;f.showModal();return}
@@ -466,11 +469,13 @@ function openAccount(mode){
     const up=mode!=='in';
     f.innerHTML=`<form id="af" novalidate style="display:contents"><div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">${up?'Hesap aç':'Giriş yap'}</span><span style="width:44px"></span></div>
     <div class="scroll"><div class="acc-hero"><h2>${up?'Rafını arkadaşlarınla paylaş':'Tekrar hoş geldin'}</h2><p>${up?'Hesap açınca plakların hesabına kaydedilir, arkadaşlarını ekleyip raflarını gezebilirsin.':'E-posta ve şifrenle gir, rafın geri gelsin.'}</p></div>
+    ${oauthBtns()}
     <div class="fg">${up?'<div class="fr"><label for="a-u">Kullanıcı adı</label><input id="a-u" name="u" autocomplete="username" autocapitalize="none" placeholder="burak" required></div>':''}
     <div class="fr"><label for="a-e">E-posta</label><input id="a-e" name="e" type="email" autocomplete="email" autocapitalize="none" placeholder="ad@ornek.com" required></div>
     <div class="fr"><label for="a-p">Şifre</label><input id="a-p" name="p" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="En az 6 karakter" required></div></div>
     <p class="msg" id="amsg"></p>
-    <div style="text-align:center;margin-top:18px"><button class="pbtn" type="submit">${up?'Hesap aç':'Giriş yap'}</button><button class="tbtn" type="button" data-mode="${up?'in':'up'}">${up?'Zaten hesabım var':'Yeni hesap aç'}</button></div></div></form>`;
+    <div style="text-align:center;margin-top:18px"><button class="pbtn" type="submit">${up?'Hesap aç':'Giriş yap'}</button><button class="tbtn" type="button" data-mode="${up?'in':'up'}">${up?'Zaten hesabım var':'Yeni hesap aç'}</button></div>
+    <p class="legal">Devam edersen <a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik ve KVKK notunu</a> okumuş sayılırsın.</p></div></form>`;
   }else if(!cloud.profile){
     f.innerHTML=`<form id="pf" novalidate style="display:contents"><div class="nav"><span style="width:44px"></span><span class="t">Kullanıcı adı</span><span style="width:44px"></span></div><div class="scroll"><div class="acc-hero"><h2>Bir kullanıcı adı seç</h2><p>Arkadaşların seni bu adla bulacak.</p></div><div class="fg"><div class="fr"><label for="p-u">Kullanıcı adı</label><input id="p-u" name="u" autocapitalize="none" placeholder="burak" required></div></div><p class="msg" id="amsg"></p><div style="text-align:center;margin-top:18px"><button class="pbtn" type="submit">Devam</button></div></div></form>`;
   }else{
@@ -478,7 +483,7 @@ function openAccount(mode){
     <div class="scroll"><div class="acc-hero"><div class="av">${esc(cloud.profile.username.slice(0,1).toUpperCase())}</div><h2>@${esc(cloud.profile.username)}</h2><p>${state.recs.length} plak · hesabına kayıtlı</p></div>
     <div class="fg"><h4>Arkadaş ekle</h4><form id="ff2" class="fsr" style="margin:0" novalidate><label>${I.plus}<input id="fu" placeholder="Kullanıcı adı" autocapitalize="none" autocomplete="off" enterkeyhint="go"></label></form><p class="msg" id="fmsg" style="text-align:left;margin:8px 0 0"></p></div>
     <div class="fg"><h4>Rafları</h4>${cloud.friends.length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaş eklemedin. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz.</p>'}</div>
-    <button class="del" type="button" data-act="logout" style="color:var(--mute)">Çıkış yap</button></div>`;
+    <button class="del" type="button" data-act="logout" style="color:var(--mute)">Çıkış yap</button><button class="del" type="button" data-act="wipe">Hesabımı ve verilerimi sil</button><p class="legal"><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik ve KVKK</a></p></div>`;
   }
   if(!f.open)f.showModal();
 }
@@ -486,9 +491,25 @@ $('#acct').addEventListener('click',async e=>{
   const f=$('#acct');const b=e.target.closest('[data-act]');
   if(b&&b.dataset.act==='close')return sheetClose(f);
   if(b&&b.dataset.act==='logout'){await cloud.sb.auth.signOut();sheetClose(f);toast('Çıkış yapıldı');return}
+  const o=e.target.closest('[data-oauth]');if(o){oauth(o.dataset.oauth);return}
+  if(b&&b.dataset.act==='wipe'){if(!confirmWipe){confirmWipe=true;b.textContent='Emin misin? Tekrar bas';setTimeout(()=>{confirmWipe=false;if(b.isConnected)b.textContent='Hesabımı ve verilerimi sil'},4000);return}await wipeAccount();sheetClose(f);return}
   const m=e.target.closest('[data-mode]');if(m){openAccount(m.dataset.mode);return}
   const fr=e.target.closest('[data-fid]');if(fr){const x=cloud.friends.find(y=>y.id===fr.dataset.fid);sheetClose(f);if(x)openFriendShelf(x)}
 });
+let confirmWipe=false;
+async function wipeAccount(){
+  const id=cloud.user.id;
+  try{
+    const {data:fs}=await cloud.sb.storage.from('covers').list(id,{limit:1000});
+    if(fs&&fs.length)await cloud.sb.storage.from('covers').remove(fs.map(x=>`${id}/${x.name}`));
+    await cloud.sb.from('friends').delete().eq('follower',id);
+    await cloud.sb.from('records').delete().eq('user_id',id);
+    await cloud.sb.from('profiles').delete().eq('id',id);
+    const {error}=await cloud.sb.rpc('delete_me');
+    await cloud.sb.auth.signOut();
+    toast(error?'Verilerin silindi. Plakların bu telefonda duruyor.':'Hesabın silindi. Plakların bu telefonda duruyor.');
+  }catch(e){toast('Silinemedi, tekrar dene')}
+}
 const UN=/^[a-z0-9_.]{3,24}$/;
 $('#acct').addEventListener('submit',async e=>{
   e.preventDefault();const fm=e.target,msg=$('#amsg')||$('#fmsg');

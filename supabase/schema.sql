@@ -60,3 +60,11 @@ create policy "covers update own" on storage.objects for update to authenticated
 drop policy if exists "covers delete own" on storage.objects;
 create policy "covers delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Kullanıcının kendi hesabını silebilmesi (uygulamadaki "Hesabımı sil")
+create or replace function public.delete_me() returns void
+language sql security definer set search_path = '' as $$
+  delete from auth.users where id = auth.uid();
+$$;
+revoke all on function public.delete_me() from public, anon;
+grant execute on function public.delete_me() to authenticated;
