@@ -1,0 +1,75 @@
+name: iOS sürümünü TestFlight'a gönder
+on:
+  push:
+    branches: [main]
+    paths: ['ios-app/**', '.github/workflows/ios.yml']
+jobs:
+  ios:
+    runs-on: macos-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+    steps:
+      - name: Secret kontrolü
+        id: chk
+        run: |
+          miss=""; for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID IOS_BUNDLE_ID; do [ -z "${!v}" ] && miss="$miss $v"; done
+          if [ -n "$miss" ]; then echo "Eksik secret:$miss — derleme atlandı."; echo "ok=0" >> $GITHUB_OUTPUT; else echo "ok=1" >> $GITHUB_OUTPUT; fi
+      - uses: actions/checkout@v4
+        if: steps.chk.outputs.ok == '1'
+      - uses: actions/setup-node@v4
+        if: steps.chk.outputs.ok == '1'
+        with: { node-version: 24 }
+      - name: Capacitor iOS projesi
+        if: steps.chk.outputs.ok == '1'
+        working-directory: ios-app
+        run: |
+          jq --arg id "$IOS_BUNDLE_ID" '.appId=$id' capacitor.config.json > c.json && mv c.json capacitor.config.json
+          npm install --no-audit --no-fund
+          npx cap add ios
+          npx cap sync ios
+          ls ios/App
+      - name: İkon ve izin metinleri
+        if: steps.chk.outputs.ok == '1'
+        working-directory: ios-app/ios/App
+        run: |
+          P=App/Info.plist
+          pb() { /usr/libexec/PlistBuddy -c "Delete :$1" $P 2>/dev/null || true; /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" $P; }
+          pb NSCameraUsageDescription string "Plağın barkodunu ve kapağını taramak için kamera kullanılır."
+          pb NSPhotoLibraryUsageDescription string "Kapak fotoğrafını galeriden seçebilmen için."
+          pb NSMotionUsageDescription string "Telefonu eğince plakların dönmesi için."
+          pb ITSAppUsesNonExemptEncryption bool false
+          pb CFBundleDisplayName string BuPlak
+          /usr/libexec/PlistBuddy -c "Set :UISupportedInterfaceOrientations:0 UIInterfaceOrientationPortrait" $P || true
+          ICON=$(ls App/Assets.xcassets/AppIcon.appiconset/*.png | head -1)
+          sips -s format jpeg -z 1024 1024 "$GITHUB_WORKSPACE/icon-512-v5.png" --out $RUNNER_TEMP/i.jpg
+          sips -s format png $RUNNER_TEMP/i.jpg --out "$ICON"
+          sips -g hasAlpha "$ICON"
+      - name: Derle ve TestFlight'a yükle
+        if: steps.chk.outputs.ok == '1'
+        working-directory: ios-app/ios/App
+        run: |
+          set -o pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          KP=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          printf '%s\n' "$ASC_KEY_P8" > "$KP"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KP -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath $RUNNER_TEMP/BuPlak.xcarchive archive $AUTH \
+            DEVELOPMENT_TEAM=$APPLE_TEAM_ID CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER=$IOS_BUNDLE_ID \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
+          cat > $RUNNER_TEMP/export.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PL
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/BuPlak.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/out $AUTH
+          rm -f "$KP"

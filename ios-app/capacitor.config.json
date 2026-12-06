@@ -1,0 +1,1 @@
+{"appId":"com.buplak.app","appName":"BuPlak","webDir":"www","server":{"url":"https://beguney.github.io/bu-plak/","allowNavigation":["*.supabase.co","accounts.google.com"]},"ios":{"contentInset":"never"}}
