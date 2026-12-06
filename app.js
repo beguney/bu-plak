@@ -402,10 +402,12 @@ function initCloud(){
   cloud.sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true}});
   cloud.sb.auth.onAuthStateChange((ev,session)=>{
     const u=session&&session.user||null;const changed=(u&&u.id)!==(cloud.user&&cloud.user.id);
-    cloud.user=u;if(u)hideWelcome();if(changed&&u)afterLogin();if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
+    cloud.user=u;if(u)hideWelcome();if(changed&&u)setTimeout(afterLogin,0);if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
   });
 }
+let signing=false;
 async function afterLogin(){
+  if(signing||!cloud.user)return;
   try{
     const {data}=await cloud.sb.from('profiles').select('*').eq('id',cloud.user.id).maybeSingle();
     cloud.profile=data||null;
@@ -498,8 +500,10 @@ $('#acct').addEventListener('submit',async e=>{
       if(pw.length<6)throw new Error('Şifre en az 6 karakter olmalı');
       if(fm.u){
         const {data:ex}=await cloud.sb.from('profiles').select('id').eq('username',un).maybeSingle().then(r=>r,()=>({data:null}));
-        const {data,error}=await cloud.sb.auth.signUp({email:em,password:pw});
-        if(error)throw error;
+        if(ex)throw new Error('Bu kullanıcı adı alınmış, başka bir tane dene');
+        signing=true;
+        const {data,error}=await cloud.sb.auth.signUp({email:em,password:pw}).finally(()=>setTimeout(()=>signing=false,500));
+        if(error)throw new Error(/already/i.test(error.message)?'Bu e-postayla zaten hesap var, giriş yap':error.message);
         if(!data.session)throw new Error('Hesap açıldı ama e-posta onayı açık. Supabase ayarından "Confirm email"i kapatmak gerekiyor.');
         cloud.user=data.user;
         const {error:pe}=await cloud.sb.from('profiles').insert({id:data.user.id,username:un});
