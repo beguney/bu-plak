@@ -698,3 +698,15 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .welcome .vin{width:min(70vw,300px,31vh)}
 .welcome .wtop{gap:10px}
 .welcome .wtop .hname{font-size:24px}
+/* records laid down in front of the bin rest on the floor: soft contact shadow */
+.dr.flat .cov{box-shadow:0 0 0 1px rgba(0,0,0,.06),0 2px 3px rgba(0,0,0,.28),0 0 22px rgba(0,0,0,.22)}
+.dr.flat .dtop{opacity:0}
+.spl-top{gap:7px}.acc-logo{gap:7px}.welcome .wtop{gap:6px}
+/* back of the sleeve: seen when a record lies face down on the floor */
+.dr{transform-style:preserve-3d;backface-visibility:visible;-webkit-backface-visibility:visible}
+.dr>.cov,.dr>*:first-child{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.dbk{position:absolute;inset:0;border-radius:2px;transform:rotateX(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:light-dark(#e6e1d8,#2a2826);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);overflow:hidden;font-style:normal}
+.dbk b{position:absolute;left:9%;top:8%;font:600 11px/1 Geist,system-ui,sans-serif;color:light-dark(rgba(26,25,24,.55),rgba(241,238,233,.45));letter-spacing:-.01em;white-space:nowrap;overflow:hidden;max-width:80%;text-overflow:ellipsis}
+.dbk s{position:absolute;left:9%;right:40%;top:18%;bottom:20%;background:repeating-linear-gradient(light-dark(rgba(26,25,24,.16),rgba(241,238,233,.12)) 0 2px,transparent 2px 9px)}
+.dr.flat .dbk{box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.05),0 2px 3px rgba(0,0,0,.28),0 0 22px rgba(0,0,0,.22)}
+.dr::after{backface-visibility:hidden;-webkit-backface-visibility:hidden}

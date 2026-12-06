@@ -87,7 +87,7 @@ function render(){
     const showSec=!state.q&&!state.filt&&state.list==='raf';
     v.classList.toggle('home',showSec);
     const filt=state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'';
-    v.innerHTML=filt+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
+    v.innerHTML=filt+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i><i class="dbk"><b>${esc(r.artist)}</b><s></s></i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
     dig.n=a.length;dig.recs=a;dig.c=Math.min(dig.c||0,a.length-1);dig.last=-1;digPaint(true);digBind();return;
   }
   if(state.view==='crate'){
@@ -112,15 +112,18 @@ function digPaint(force){
   const D=$('#dig');if(!D)return;const els=D.querySelectorAll('.dr'),c=dig.c,H=D.clientHeight||300;
   els.forEach((el,i)=>{
     const d=i-c;let t,o=1,z=500-Math.round(Math.abs(d)*10);
-    if(d<-1.2||d>9){if(el._h)return;el._h=1;el.style.visibility='hidden';return}
+    if(d>9||d<-7){if(el._h)return;el._h=1;el.style.visibility='hidden';return}
     if(el._h){el._h=0;el.style.visibility=''}
     const P=(y,zz,r)=>`perspective(900px) translate3d(0,${(y*H).toFixed(1)}px,${(zz*H).toFixed(1)}px) rotateX(${r.toFixed(2)}deg)`;
     const back=e=>[-0.085-e*0.028,-0.03-e*0.05,-4],F=[-0.1,0.04,12];
-    let sh=0;
-    if(d<=0){const k=Math.min(1,-d);t=P(F[0]+k*0.12,F[1]+k*0.06,F[2]+k*58);o=k>.75?Math.max(0,(1-k)/.25):1;z=600}
+    let sh=0,flat=false;
+    if(d<=0){const k=Math.min(1,-d),e=k*k*(3-2*k),j=Math.max(0,-d-1);
+      // tips toward you and lies flat on the floor in front of the bin; older ones stay underneath
+      const E=(e*H*1.2).toFixed(1);// lift the eye so the floor is seen from above
+      t=`translateY(${-E}px) perspective(900px) translateY(${E}px) translate3d(0,${((F[0]+j*0.004)*H).toFixed(1)}px,${((F[1]+e*0.02)*H).toFixed(1)}px) rotateX(${(F[2]+(-90-F[2])*e).toFixed(2)}deg)`;z=700-Math.round(j*10);flat=k>.55;sh=j?Math.min(.35,j*.08):0}
     else if(d<1){const B=back(1);t=P(F[0]+(B[0]-F[0])*d,F[1]+(B[1]-F[1])*d,F[2]+(B[2]-F[2])*d);sh=d*.1}
     else{const B=back(d);t=P(B[0],B[1],B[2]);sh=Math.min(.5,.1+(d-1)*.07)}
-    el.style.setProperty('--sh',sh.toFixed(2));
+    el.style.setProperty('--sh',sh.toFixed(2));el.classList.toggle('flat',flat);
     el.style.transform=t;el.style.opacity=o;el.style.zIndex=z;
   });
   const cur=Math.max(0,Math.min(dig.n-1,Math.round(c)));
