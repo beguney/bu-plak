@@ -69,10 +69,19 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
             <key>signingStyle</key><string>automatic</string>
           </dict></plist>
           PL
           xcodebuild -exportArchive -archivePath $RUNNER_TEMP/BuPlak.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/out $AUTH
-          rm -f "$KP"
+          cd $RUNNER_TEMP/out && ls -la && unzip -q -o *.ipa -d ipa
+          A=$(ls -d ipa/Payload/*.app)
+          echo "== imza"; codesign -dvvv "$A" 2>&1 | grep -v '^CDHash\|^Hash' || true
+          echo "== yetkiler"; codesign -d --entitlements :- "$A" 2>/dev/null || true
+          echo "== gereksinim"; codesign -d -r- "$A" 2>&1 || true
+          echo "== doğrulama"; codesign --verify --deep --strict --verbose=4 "$A" 2>&1 || true
+          echo "== çerçeveler"; ls "$A/Frameworks" 2>/dev/null; for f in "$A"/Frameworks/*; do codesign -dv "$f" 2>&1 | grep -i 'Authority\|Identifier\|TeamIdentifier'; done
+          echo "== ikili"; file "$A/App"; ls -la "$A" | head -40
+          xcrun altool --upload-app -f *.ipa -t ios --apiKey "$ASC_KEY_ID" ${ASC_ISSUER_ID:+--apiIssuer "$ASC_ISSUER_ID"} 2>&1 | tail -30
+          rm -f ~/.appstoreconnect/private_keys/*.p8
