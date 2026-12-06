@@ -233,7 +233,8 @@ function playLink(pane,am){
   const a=pane.querySelector('.tacts');if(!a)return'';a.dataset.am=am||a.dataset.am||'';
   const d=pane.closest('dialog'),r=d&&cur().find(x=>x.id===d.dataset.id);if(!r)return'';
   const k=getSvc()||'spotify',u=k==='apple'&&a.dataset.am?a.dataset.am:SVC[k][1](r.artist+' '+r.title);
-  return`<a class="tmore" href="${esc(u)}" target="_blank" rel="noopener">${SVC[k][0]} çal</a>`;
+  const others=Object.keys(SVC).filter(x=>x!==k);
+  return`<div class="tsplit"><a class="tmore tplay" href="${esc(u)}" target="_blank" rel="noopener">${SVC[k][0]} çal</a><button type="button" class="tmore tpick" aria-label="Başka uygulamada çal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></button></div><div class="tsvc" hidden>${others.map(x=>`<button type="button" data-tsvc="${x}">${SVC[x][0]} çal</button>`).join('')}</div>`;
 }
 function trActs(pane,am){
   const kv=pane&&pane.querySelector('.kv.tk');if(!kv)return;const n=kv.querySelectorAll('.r.tr').length;
@@ -242,7 +243,9 @@ function trActs(pane,am){
   let a=pane.querySelector('.tacts');if(!a){a=document.createElement('div');a.className='tacts';kv.after(a)}
   const open=kv.classList.contains('all');kv.classList.toggle('clip',n>4&&!open);
   a.innerHTML=(n>4?`<button type="button" class="tmore">${open?'Daha az göster':'Tüm parçalar'}</button>`:'')+playLink(pane,am);
-  const b=a.querySelector('button.tmore');if(b)b.onclick=()=>{kv.classList.toggle('all');trActs(pane);if(!kv.classList.contains('all'))kv.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  const pk=a.querySelector('.tpick'),m=a.querySelector('.tsvc');if(pk)pk.onclick=()=>{m.hidden=!m.hidden;buzz()};
+  a.querySelectorAll('[data-tsvc]').forEach(x=>x.onclick=()=>{const d=pane.closest('dialog'),r=d&&cur().find(y=>y.id===d.dataset.id);if(!r)return;const k=x.dataset.tsvc;if(k==='apple'&&a.dataset.am){try{localStorage.setItem('plak-svc',k)}catch{}window.open(a.dataset.am,'_blank','noopener')}else openSvc(k,r);trActs(pane)});
+  const b=a.querySelector('button.tmore:not(.tpick)');if(b)b.onclick=()=>{kv.classList.toggle('all');trActs(pane);if(!kv.classList.contains('all'))kv.scrollIntoView({block:'nearest',behavior:'smooth'})};
   a.hidden=!a.children.length;
 }
 let pvA=null,pvB=null;
@@ -267,7 +270,7 @@ async function enrich(d,r){
     if(it.url&&rows.length)trActs(pane,it.url);
   }
   const st=d.querySelector('.story');
-  if(wk&&st){st.classList.remove('open');st.innerHTML=`<h3>Albüm hikâyesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false;fitClamp(st.querySelector('p'),st)}
+  if(wk&&st){st.classList.remove('open');st.innerHTML=`<h3>Albüm hikayesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false;fitClamp(st.querySelector('p'),st)}
 }
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
@@ -289,7 +292,7 @@ function openDet(id){
     <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
     ${ro?`<div style="height:96px"></div>${FAB(`type="button" data-act="copy" data-w="" data-id="${esc(r.id)}"`,`type="button" data-act="copy" data-w="1" data-id="${esc(r.id)}"`)}`:''}
     ${r.srcUrl?`<p class="srcp">${SRCNOTE(r.srcUrl)}</p>`:''}
-    ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>`}
+    ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/></svg><span>Plağı sil</span></button>`}
    </div></div></div>`;
   d.showModal();buzz();trActs(d.querySelector('[data-pane=a]'));enrich(d,r);
   if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
@@ -311,7 +314,7 @@ $('#det').addEventListener('click',async e=>{
   if(b.dataset.act==='close')sheetClose(d);
   if(b.dataset.act==='edit'){d.close();openForm(b.dataset.id)}
   if(b.dataset.act==='del'){
-    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Silmek için tekrar dokun';return}
+    if(!b.dataset.sure){b.dataset.sure=1;b.querySelector('span').textContent='Silmek için tekrar dokun';b.classList.add('sure');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.classList.remove('sure');b.querySelector('span').textContent='Plağı sil'}},4000);return}
     const id=b.dataset.id;await delRec(id);await delCover(id).catch(()=>{});
     if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}
     state.recs=state.recs.filter(x=>x.id!==id);sheetClose(d);render();toast('Silindi');delRemote(id);
@@ -1147,7 +1150,7 @@ function openFolder(fid){
   d.innerHTML=`<form id="fdf" style="display:contents"><div class="nav"><button class="tx" type="button" data-f="close">Vazgeç</button><span class="t">${fid?'Klasörü düzenle':'Yeni klasör'}</span><button class="tx b" type="submit">Kaydet</button></div>
   <div class="scroll"><div class="fg"><div class="fr"><label for="fdn">Adı</label><input id="fdn" name="n" value="${esc(f.name)}" placeholder="Örn. Pazar sabahı" required></div></div>
   <div class="pg"><h4>Plaklar</h4>${own.map(r=>`<label class="prow ck"><span>${esc(r.title)}<small>${esc(r.artist)}</small></span><input type="checkbox" name="i" value="${esc(r.id)}"${f.ids.includes(r.id)?' checked':''}><i class="cb"></i></label>`).join('')||'<p class="msg">Önce koleksiyonuna plak ekle.</p>'}</div>
-  ${fid?'<button class="del" type="button" data-f="del">Klasörü sil</button>':''}</div></form>`;
+  ${fid?'<button class="del" type="button" data-f="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/></svg><span>Klasörü sil</span></button>':''}</div></form>`;
   d.dataset.fid=f.id;d._f=f;if(!d.open)d.showModal();
 }
 $('#me').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const d=$('#me');if(b.dataset.f==='close')return sheetClose(d);if(b.dataset.f==='del'){saveFolders(folders().filter(x=>x.id!==d.dataset.fid));state.filt=null;sheetClose(d);render();toast('Klasör silindi')}});
@@ -1334,7 +1337,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=91,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=92,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back

@@ -846,3 +846,23 @@ html,body{touch-action:manipulation}
 .pgh+.pg{margin-top:0}
 .mset{padding-bottom:30px}
 .mset .pg:first-child{margin-top:14px}
+/* track actions fill the width; play button with service picker */
+.tacts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tacts>.tmore,.tsplit{min-width:0}
+.tacts .tmore{justify-content:center}
+.tacts>.tsplit:only-child{grid-column:1/-1}
+.tsplit{display:flex}
+.tsplit .tplay{flex:1;border-radius:20px 0 0 20px;border-right-width:0;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsplit .tpick{flex:none;width:40px;padding:0;border-radius:0 20px 20px 0;position:relative}
+.tsplit .tpick::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+.tsplit .tpick svg{width:16px;height:16px}
+.tsvc{grid-column:1/-1;display:flex;flex-direction:column;border-radius:16px;background:color-mix(in srgb,var(--ink) 5%,transparent);overflow:hidden}
+.tsvc[hidden]{display:none}
+.tsvc button{height:46px;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;padding:0 18px;border-top:1px solid var(--line);cursor:pointer}
+.tsvc button:first-child{border-top:0}
+.tsvc button:active{background:var(--fill)}
+/* delete as a designed button */
+.del{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 44px);max-width:420px;height:48px;margin:36px auto 0;padding:0 18px;border:0;border-radius:24px;background:color-mix(in srgb,var(--red) 10%,transparent);color:var(--red);font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.del svg{width:18px;height:18px;flex:none}
+.del:active{transform:scale(.98);background:color-mix(in srgb,var(--red) 18%,transparent)}
+.del.sure{background:var(--red);color:#fff}
