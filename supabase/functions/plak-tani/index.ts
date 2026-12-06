@@ -90,8 +90,8 @@ async function archiveLookup(code: string) {
       const rr = await fetch(`https://api.discogs.com/releases/${vinyl.id}`, { headers: H }).catch(() => null);
       if (rr && rr.ok) {
         const rj = await rr.json().catch(() => null);
-        const tl = ((rj?.tracklist || []) as { position?: string; title?: string; type_?: string }[]).filter((x) => (x.type_ || "track") === "track" && x.title);
-        tracks = tl.map((x) => `${x.position || ""}  ${x.title}`.trim()).join("\n");
+        const tl = ((rj?.tracklist || []) as { position?: string; title?: string; type_?: string; duration?: string }[]).filter((x) => (x.type_ || "track") === "track" && x.title);
+        tracks = tl.map((x) => `${x.position || ""}  ${x.title}${x.duration ? "  " + x.duration : ""}`.trim()).join("\n");
         if (rj?.country) country = String(rj.country);
         const f0 = (rj?.formats || [])[0] || {};
         const desc = [f0.name === "Vinyl" ? "" : f0.name, ...((f0.descriptions || []) as string[])].filter(Boolean);

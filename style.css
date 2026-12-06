@@ -586,7 +586,7 @@ dialog.sheet.tab{z-index:25;height:auto;bottom:calc(env(safe-area-inset-bottom) 
 @media(orientation:landscape) and (max-height:540px){.tt{width:min(100%,62vh);margin-left:auto;margin-right:auto}}
 /* status bar: page colour runs under it; when the phone is dark but the app is light, a soft scrim keeps the white clock readable */
 /* crate digging */
-.dig{position:relative;width:100%;height:calc(var(--cw) * 1.62);touch-action:none;outline:none;user-select:none;-webkit-user-select:none}
+.dig{--cw:clamp(150px,min(72vw,38vh),380px);position:relative;width:100%;height:calc(var(--cw) * 1.62);touch-action:none;outline:none;user-select:none;-webkit-user-select:none}
 .dstack{position:absolute;left:50%;bottom:20%;width:calc(var(--cw) * 1.02);height:calc(var(--cw) * 1.02);margin-left:calc(var(--cw) * -.51)}
 .dr{position:absolute;inset:0;padding:0;border:0;background:none;transform-origin:50% 100%;will-change:transform;cursor:pointer;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .dr .cov{width:100%;height:100%;border-radius:2px;box-shadow:0 -1px 0 rgba(255,255,255,.18) inset,0 10px 24px -14px rgba(0,0,0,.55)}
@@ -772,3 +772,35 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
   .tabbar{padding-top:0;padding-bottom:max(calc(env(safe-area-inset-bottom) - 8px),6px)}
   .tabbar .ni{height:49px}
 }
+/* track durations, previews, album story */
+.kv .tr{align-items:center}
+.kv .tr .trn{flex:1;min-width:0}
+.kv .tr .du{flex:none;margin-left:auto;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.kv .tr.hp .n{display:none}
+.pvb{flex:none;width:26px;height:26px;margin:-3px 0;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.pvb svg{width:12px;height:12px}.pvb .s{display:none}
+.pvb.pl{background:var(--accent);color:#fff}.pvb.pl .p{display:none}.pvb.pl .s{display:block}
+.pvn{margin:10px 28px 0;font-size:12px;color:var(--mute)}
+.pvn a,.story a{color:var(--mute);text-decoration:underline;text-underline-offset:2px}
+.story{margin:26px 28px 0}
+.story h3{margin:0 0 8px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.story p{margin:0 0 8px;font-size:14.5px;line-height:1.55;color:color-mix(in srgb,var(--ink) 82%,transparent)}
+.story a{font-size:12px}
+/* list view */
+.lvw{flex:1;overflow-y:auto;padding:6px 22px 30px;scrollbar-width:none}
+.lvw::-webkit-scrollbar{display:none}
+.lvi{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.lvi .cov{flex:none;width:54px;height:54px;border-radius:3px;box-shadow:0 1px 1px rgba(0,0,0,.08),0 8px 16px -10px var(--shadow)}
+.lvi:active{opacity:.6}
+.lvt{flex:1;min-width:0}
+.lvt b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvt span{display:block;margin-top:2px;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvi>svg{flex:none;width:18px;height:18px;color:var(--mute)}
+/* view picker */
+.vpop{position:absolute;left:0;top:calc(100% + 4px);z-index:40;display:flex;gap:2px;padding:6px;background:var(--bg2);border-radius:18px;box-shadow:0 24px 60px -12px rgba(0,0,0,.35),0 0 0 1px var(--line);transform-origin:top left;transition:opacity .2s,transform .3s var(--ease)}
+.vpop[hidden]{display:flex;opacity:0;transform:scale(.9);pointer-events:none}
+.vpop button{display:flex;flex-direction:column;align-items:center;gap:6px;width:70px;padding:10px 0 8px;border-radius:12px;color:var(--mute)}
+.vpop button svg{width:24px;height:24px}
+.vpop button span{font-size:11.5px;font-weight:500;white-space:nowrap}
+.vpop button[aria-pressed=true]{color:var(--ink);background:var(--fill)}
+.vpop button:active{background:var(--fill)}

@@ -1,6 +1,6 @@
 'use strict';
 {
-const VN={crate:'Yan yana',dig:'Kasa',grid:'Izgara'};
+const VN={crate:'Yan yana',dig:'Kasa',grid:'Izgara',list:'Liste'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state={recs:[],view:'crate',q:'',genre:'',sort:'added',list:'raf'};
@@ -41,6 +41,7 @@ const I={
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   crate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6.5 7 8v11l-4-1.5zM9 7l6-1.5v13L9 20zM17 5.5 21 7v11l-4 1.5z"/></svg>',
   dig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4.5h10M6 7h12"/><rect x="4.5" y="9.5" width="15" height="10.5" rx="1"/></svg>',
+list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.5" y="4.5" width="4" height="4" rx=".5"/><rect x="3.5" y="10" width="4" height="4" rx=".5"/><rect x="3.5" y="15.5" width="4" height="4" rx=".5"/><path d="M10.5 6.5h10M10.5 12h10M10.5 17.5h10"/></svg>',
 grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>',
   moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>'
@@ -103,7 +104,7 @@ function render(){
     requestAnimationFrame(tilt);
   }else{
     foot.textContent=`${a.length} plak`;v.classList.remove('home');
-    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`;
+    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+(state.view==='list'?`<div class="lvw">${a.map(r=>`<button class="lvi" type="button" data-id="${esc(r.id)}">${cover(r)}<span class="lvt"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg></button>`).join('')}</div>`:`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`);
   }
 }
 /* ---------- crate digging: records stand in a bin, you see their top edges and flip through ---------- */
@@ -193,13 +194,66 @@ const SVC={spotify:['Spotify\'da',q=>'https://open.spotify.com/search/'+encodeUR
 const getSvc=()=>{try{const v=localStorage.getItem('plak-svc');return SVC[v]?v:''}catch{return''}};
 function listenRow(){const s=getSvc();return`<div class="listen"><button type="button" class="lbtn" data-act="listen"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>${s?SVC[s][0]+' dinle':'Dinle'}</span></button>${s?'<button type="button" class="lchg" data-act="svc" aria-label="Uygulamayı değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></button>':''}</div><div class="svcs" hidden>${Object.entries(SVC).map(([k,[n]])=>`<button type="button" data-svc="${k}"${k===s?' aria-current="true"':''}><span>${n.replace(/'.*/,'')}</span>${k===s?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':''}</button>`).join('')}</div>`}
 function openSvc(k,r){try{localStorage.setItem('plak-svc',k)}catch{}const q=[r.artist,r.title].filter(Boolean).join(' ');window.open(SVC[k][1](q),'_blank','noopener')}
+const mss=ms=>{const t=Math.round(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 const SRCNOTE=u=>u?`<a class="srcn" href="${esc(u)}" target="_blank" rel="noopener">Data provided by Discogs.</a>`:'';
+/* ---------- extras: 30 s previews (Apple's free search) + album story (Wikipedia) ---------- */
+const nrm=x=>String(x||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/\(.*?\)|\[.*?\]/g,'').replace(/\b(remaster(ed)?|deluxe|edition|version|mono|stereo|\d{4})\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const XC=new Map();
+function jsonp(u,ms=7000){return new Promise((ok,no)=>{const cb='_jp'+Math.random().toString(36).slice(2);const sc=document.createElement('script');const tm=setTimeout(()=>{done();no(new Error('timeout'))},ms);
+  function done(){clearTimeout(tm);delete window[cb];sc.remove()}window[cb]=j=>{done();ok(j)};sc.onerror=()=>{done();no(new Error('net'))};sc.src=u+(u.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(sc)})}
+async function itj(u){try{const r=await fetch(u);if(r.ok)return await r.json()}catch{}return jsonp(u)}
+async function itAlbum(r){
+  const A=nrm(r.artist),T=nrm(r.title);if(!A||!T)return null;
+  for(const c of['tr','us']){
+    let j;try{j=await itj(`https://itunes.apple.com/search?term=${encodeURIComponent(r.artist+' '+r.title)}&entity=album&limit=10&country=${c}`)}catch{continue}
+    const al=(j.results||[]).map(x=>({x,a:nrm(x.artistName),t:nrm(x.collectionName)})).filter(o=>(o.a.includes(A)||A.includes(o.a))&&(o.t===T||o.t.startsWith(T)||T.startsWith(o.t)));
+    al.sort((p,q)=>(p.t===T?0:1)-(q.t===T?0:1)||(q.x.trackCount||0)-(p.x.trackCount||0));
+    if(!al.length)continue;const al0=al[0].x;
+    let k;try{k=await itj(`https://itunes.apple.com/lookup?id=${al0.collectionId}&entity=song&country=${c}`)}catch{continue}
+    const songs=(k.results||[]).filter(x=>x.wrapperType==='track').sort((p,q)=>(p.discNumber-q.discNumber)||(p.trackNumber-q.trackNumber));
+    if(songs.length)return{url:al0.collectionViewUrl,songs};
+  }return null}
+async function wikiStory(r){
+  for(const L of['tr','en']){
+    let j;try{const q=`${r.title} ${r.artist} ${L==='tr'?'albüm':'album'}`;const x=await fetch(`https://${L}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=4&format=json&origin=*`);j=await x.json()}catch{continue}
+    for(const h of(j.query?.search||[])){
+      if(!nrm(h.title).includes(nrm(r.title).split(' ').slice(0,3).join(' ')))continue;
+      let s;try{s=await(await fetch(`https://${L}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(h.title.replace(/ /g,'_'))}`)).json()}catch{continue}
+      const txt=(s.description||'')+' '+(s.extract||'');
+      if(s.type==='disambiguation'||!/alb[uü]m|album|LP|record|derleme|compilation/i.test(txt)||!nrm(txt).includes(nrm(r.artist).split(' ')[0]))continue;
+      if(s.extract)return{text:s.extract,url:s.content_urls?.mobile?.page||s.content_urls?.desktop?.page,lang:L};
+    }
+  }return null}
+let pvA=null,pvB=null;
+function pvStop(){if(pvA){pvA.pause();pvA=null}if(pvB){pvB.classList.remove('pl');pvB=null}}
+function pvPlay(b,u){if(pvB===b){pvStop();return}pvStop();pvA=new Audio(u);pvB=b;b.classList.add('pl');pvA.play().catch(()=>{pvStop();toast('Önizleme çalınamadı')});pvA.onended=pvStop}
+async function enrich(d,r){
+  const key=r.id+'|'+r.artist+'|'+r.title;let x=XC.get(key);
+  if(!x){x={};XC.set(key,x);x.p=Promise.all([itAlbum(r).catch(()=>null),wikiStory(r).catch(()=>null)])}
+  const[it,wk]=await x.p;if(d.dataset.id!==r.id||!d.open)return;
+  const pane=d.querySelector('[data-pane=a]');
+  if(it&&pane){
+    let rows=[...pane.querySelectorAll('.r.tr')];
+    if(!rows.length){const kv=pane.querySelector('.kv .none')?.closest('.kv');if(kv){kv.innerHTML=it.songs.map((s,i)=>`<div class="r tr" data-ti="${i}"><span class="n">${i+1}</span><span class="trn">${esc(s.trackName)}</span><span class="du"></span></div>`).join('');rows=[...kv.querySelectorAll('.r.tr')]}}
+    const used=new Set();
+    rows.forEach((row,i)=>{const t=nrm(row.querySelector('.trn')?.textContent);if(!t)return;
+      let s=it.songs.find(z=>!used.has(z)&&nrm(z.trackName)===t)||it.songs.find(z=>!used.has(z)&&(nrm(z.trackName).startsWith(t)||t.startsWith(nrm(z.trackName))));
+      if(!s&&rows.length===it.songs.length)s=it.songs[i];if(!s)return;used.add(s);
+      const du=row.querySelector('.du');if(du&&!du.textContent&&s.trackTimeMillis)du.textContent=mss(s.trackTimeMillis);
+      if(s.previewUrl){const b=document.createElement('button');b.type='button';b.className='pvb';b.setAttribute('aria-label','30 saniye dinle');
+        b.innerHTML='<svg class="p" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><svg class="s" viewBox="0 0 24 24"><rect x="7" y="6" width="3.6" height="12" rx="1" fill="currentColor"/><rect x="13.4" y="6" width="3.6" height="12" rx="1" fill="currentColor"/></svg>';
+        b.addEventListener('click',e=>{e.stopPropagation();pvPlay(b,s.previewUrl)});row.prepend(b);row.classList.add('hp')}});
+    if(it.url&&rows.length){const n=document.createElement('p');n.className='pvn';n.innerHTML=`30 saniyelik önizlemeler Apple Music'ten · <a href="${esc(it.url)}" target="_blank" rel="noopener">Albümü aç</a>`;pane.appendChild(n)}
+  }
+  const st=d.querySelector('.story');
+  if(wk&&st){st.innerHTML=`<h3>Albüm hikâyesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false}
+}
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
   const relD=r.released&&/^\d{4}-\d{2}-\d{2}$/.test(r.released)?new Date(r.released).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):r.released;
   const ed=[['Çıkış',relD||r.pressYear],['Renk',r.color],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
-  const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2]]:['',t]});
+  const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{let du='';const q=t.match(/\s+\(?(\d{1,2}:\d{2})\)?$/);if(q){du=q[1];t=t.slice(0,q.index)}const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2],du]:['',t,du]});
   const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
   <div class="scroll"><div class="dt">
@@ -209,14 +263,15 @@ function openDet(id){
     ${r.want&&!ro?`<div class="listen ow"><button type="button" class="lbtn own" data-act="own" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Aldım, koleksiyona ekle</span></button></div>`:''}
     ${listenRow()}
     <div class="pills" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="a">Albüm</button><button type="button" role="tab" aria-selected="false" data-tab="b">Baskı</button><button type="button" role="tab" aria-selected="false" data-tab="c">Notlar</button></div>
-    <div data-pane="a">${alb.length?kv(alb):''}${tr.length?`<div class="kv">${tr.map(([n,t])=>`<div class="r tr"><span class="n">${esc(n)}</span><span>${esc(t)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}</div>
+    <div data-pane="a">${alb.length?kv(alb):''}${tr.length?`<div class="kv">${tr.map(([n,t,du],i)=>`<div class="r tr" data-ti="${i}"><span class="n">${esc(n)}</span><span class="trn">${esc(t)}</span><span class="du">${esc(du)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}</div>
     <div data-pane="b" hidden>${ed.length?kv(ed):'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}${r.relNotes?`<div class="kv"><div class="r txt">${esc(r.relNotes)}</div></div>`:''}</div>
     <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
     ${ro?`<div style="height:96px"></div>${FAB(`type="button" data-act="copy" data-w="" data-id="${esc(r.id)}"`,`type="button" data-act="copy" data-w="1" data-id="${esc(r.id)}"`)}`:''}
+    <div class="story" hidden></div>
     ${r.srcUrl?`<p class="srcp">${SRCNOTE(r.srcUrl)}</p>`:''}
     ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>`}
    </div></div></div>`;
-  d.showModal();buzz();
+  d.showModal();buzz();enrich(d,r);
   if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
 }
 $('#det').addEventListener('click',async e=>{
@@ -385,7 +440,7 @@ async function pickId(id){
     const g=[...(x.genres||[]),...(rg.genres||[])].sort((a,b)=>(b.count||0)-(a.count||0))[0];
     if(g)setField('genre',g.name.replace(/\b\w/g,c=>c.toUpperCase()));
     draft.barcode=draft._scanCode||x.barcode||draft.barcode||'';draft.mbid=id;
-    const tracks=(x.media||[]).flatMap(m=>(m.tracks||[]).map(t=>`${t.number||t.position}  ${t.title}`));
+    const tracks=(x.media||[]).flatMap(m=>(m.tracks||[]).map(t=>`${t.number||t.position}  ${t.title}${t.length?'  '+mss(t.length):''}`));
     if(tracks.length)setField('tracks',tracks.join('\n'));
     msg.textContent='Bilgiler dolduruldu. Kapak yükleniyor…';
     try{
@@ -692,7 +747,7 @@ async function wipeAccount(){
 const UN=/^[a-z0-9_.]{3,24}$/;
 // "Burak Güney" → "burak_guney": Turkish letters and spaces become allowed characters
 const unNorm=v=>String(v||'').trim().replace(/^@/,'').toLocaleLowerCase('tr').replace(/ş/g,'s').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'_').replace(/[^a-z0-9_.]/g,'');
-const dbErr=(e,taken)=>e.code==='23505'?taken:e.code==='42501'||/row-level|permission/i.test(e.message||'')?'İzin yok: oturum düşmüş olabilir. Çıkış yapıp tekrar gir.':e.code==='23514'?'Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ ya da .':'Kaydedilemedi ('+(e.message||e.code||'bilinmeyen hata')+')';
+const dbErr=(e,taken)=>e.code==='23505'?taken:e.code==='42501'||/row-level|permission/i.test(e.message||'')?'İzin yok ('+(e.message||e.code)+'). Biraz sonra tekrar dene; olmazsa çıkış yapıp tekrar gir.':e.code==='23514'?'Kullanıcı adı 3-24 karakter olmalı: harf, rakam, _ ya da .':'Kaydedilemedi ('+(e.message||e.code||'bilinmeyen hata')+')';
 $('#acct').addEventListener('submit',async e=>{
   e.preventDefault();const fm=e.target,msg=$('#amsg')||$('#fmsg');
   const btn=fm.querySelector('[type=submit]');btn&&(btn.disabled=true);
@@ -784,7 +839,7 @@ function act(a){
   if(a==='acct'){if(cloud.user&&cloud.profile)loadFriends().then(()=>openAccount()).catch(()=>openAccount());else openAccount();return}
   if(a==='add')openForm();else if(a==='motion')toggleMotion();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
 }
-menuBtn.onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden;menuBtn.setAttribute('aria-expanded',String(!pop.hidden))};
+menuBtn.onclick=e=>{e.stopPropagation();closeV();pop.hidden=!pop.hidden;menuBtn.setAttribute('aria-expanded',String(!pop.hidden))};
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
   const so=e.target.closest('[data-sort]');if(so){state.sort=so.dataset.sort;closePop();render();return}
@@ -793,7 +848,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('#view [data-id]');
   if(b){if(b.classList.contains('sl')&&!b.classList.contains('on')){centerOn(b,true);return}openDet(b.dataset.id);return}
 });
-document.addEventListener('keydown',e=>{if(state.view==='grid'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
+document.addEventListener('keydown',e=>{if(state.view==='grid'||state.view==='list'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
 $('#addBtn').onclick=()=>{buzz();if(document.querySelector('#tara.tab[open]'))return;openTara()};
 $('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='crate';dig.c=0;const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
 $('#frBtn').onclick=()=>{buzz();if(document.querySelector('#acct.tab[open]'))return;act('acct')};
@@ -803,7 +858,13 @@ function navPaint(){const tm=document.querySelector('#me.tab[open]'),ta=document
 $('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
 $('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}navPaint()};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
-$('#viewBtn').onclick=()=>{state.view=state.view==='crate'?'dig':state.view==='dig'?'grid':'crate';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();toast(VN[state.view]+' görünüm');const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
+const vpop=$('#vpop'),closeV=()=>{vpop.hidden=true;$('#viewBtn').setAttribute('aria-expanded','false')};
+$('#viewBtn').onclick=e=>{e.stopPropagation();closePop();if(!vpop.hidden)return closeV();
+  vpop.innerHTML=Object.keys(VN).map(k=>`<button type="button" data-vw="${k}" aria-pressed="${k===state.view}">${I[k]}<span>${VN[k]}</span></button>`).join('');
+  vpop.hidden=false;$('#viewBtn').setAttribute('aria-expanded','true');buzz()};
+vpop.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-vw]');if(!b)return;closeV();if(b.dataset.vw===state.view)return;
+  state.view=b.dataset.vw;try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')});
+document.addEventListener('click',e=>{if(!vpop.hidden&&!e.target.closest('#vpop'))closeV()},true);
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{centerOn(document.querySelector('.sl.on'));requestAnimationFrame(tilt)},120)});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',chrome);
 
@@ -1165,9 +1226,13 @@ function initMotion(){
   if(mPref()!=='off'){ // on by default (Burak's wish); only an explicit "off" keeps it off
     startMotion();
     // iOS may need the permission call again from a tap; do it silently on the first touch if no events arrive
-    if(needPerm())addEventListener('pointerdown',function once(){setTimeout(()=>{if(!motion.got)DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')mSet('on');else{mSet('off');stopMotion()}}).catch(()=>{})},0);removeEventListener('pointerdown',once)},{once:true});
+    // iOS only grants motion from a real tap: ask right inside the first touchend (no timers), retry on later taps until answered
+    if(needPerm()){const ask=()=>{if(motion.got||!motion.on){removeEventListener('touchend',ask,true);return}
+      DeviceOrientationEvent.requestPermission().then(r=>{removeEventListener('touchend',ask,true);if(r==='granted'){mSet('on');toast('Telefonu sağa sola eğ, plaklar dönsün')}else{mSet('off');stopMotion()}}).catch(()=>{})};
+      addEventListener('touchend',ask,true)}
   }else setTimeout(mChip,2500);
 }
+$('#det').addEventListener('close',pvStop);
 /* ---------- greeting ---------- */
 let greeted=false;
 async function greetName(){

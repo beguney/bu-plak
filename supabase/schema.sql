@@ -68,3 +68,7 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.delete_me() from public, anon;
 grant execute on function public.delete_me() to authenticated;
+
+-- Tablolara erişim izni (yeni Supabase projelerinde tablolar otomatik açılmıyor olabilir)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.records, public.friends to authenticated;

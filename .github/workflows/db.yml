@@ -1,0 +1,25 @@
+name: Veritabanı kurulumunu uygula
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/schema.sql', '.github/workflows/db.yml']
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wagogmqayrfkzzuphcwc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Önceki durum (izinler ve kurallar)
+        run: |
+          q() { jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo; }
+          echo "select table_name, grantee, string_agg(privilege_type, ',') from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') group by 1,2 order by 1,2;" | q
+          echo "select tablename, policyname, cmd, roles::text from pg_policies where schemaname='public' order by 1;" | q
+          echo "select count(*) as profiles from public.profiles;" | q
+      - name: schema.sql uygula
+        run: |
+          jq -Rs '{query: .}' supabase/schema.sql | curl -sS --fail-with-body -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo
+      - name: Sonraki durum
+        run: |
+          echo "select table_name, grantee, string_agg(privilege_type, ',') from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') group by 1,2 order by 1,2;" | jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo
