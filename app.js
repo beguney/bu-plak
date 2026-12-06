@@ -862,7 +862,10 @@ async function openCam(){
    <div class="crow"><button type="button" class="cbtn lib" data-c="lib" aria-label="Fotoğraflardan seç"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L16 12l4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg></button><button type="button" class="shut" data-c="shot" aria-label="Çek"><i></i></button><span style="width:52px"></span></div></div>`;
   d.classList.remove('flash');d.showModal();camHint();
   try{
-    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+    clearTimeout(cam.idle);
+    const live=cam.stream&&cam.stream.getVideoTracks().some(t=>t.readyState==='live');
+    if(live)cam.stream.getVideoTracks().forEach(t=>t.enabled=true);
+    else cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
     const v=d.querySelector('video');v.muted=true;v.setAttribute('playsinline','');v.srcObject=cam.stream;await v.play().catch(()=>{});
     camLive();camSteady();
   }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');$('#snap')&&$('#snap').click()}
@@ -915,7 +918,10 @@ async function camShot(){
   if(mode==='label'){draft._labelImg=await shrink(f,700).catch(()=>null);toast('Etiket fotoğrafı eklendi');return photoFind(f,{noCover:true})}
   return photoFind(f);
 }
-function closeCam(){clearInterval(cam.timer);clearInterval(cam.st);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}const d=$('#camd');if(d&&d.open)d.close()}
+// keep the camera stream between scans so iPhone doesn't ask again; release it after 3 idle minutes or when the app goes to the background
+function camStop(){clearTimeout(cam.idle);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}}
+function closeCam(){clearInterval(cam.timer);clearInterval(cam.st);if(cam.stream){cam.stream.getVideoTracks().forEach(t=>t.enabled=false);clearTimeout(cam.idle);cam.idle=setTimeout(camStop,180000)}const d=$('#camd');if(d&&d.open){const v=d.querySelector('video');if(v)v.pause();d.close()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!($('#camd')&&$('#camd').open))camStop()});
 document.addEventListener('click',async e=>{
   const d=$('#camd');
   const opener=e.target.closest('[data-cam]');
