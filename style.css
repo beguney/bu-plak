@@ -442,8 +442,8 @@ dialog.camd::backdrop{background:#000}
 .htop{display:flex;align-items:center;gap:12px}
 .hicon{width:52px;height:52px;border-radius:13px;box-shadow:0 24px 44px -22px rgba(0,0,0,.45),0 0 0 1px var(--line);opacity:0;transform:scale(.9)}
 .hname{font-size:26px;font-weight:600;letter-spacing:-.04em;color:var(--ink);opacity:0;transform:translateY(6px)}
-.hhi{margin-top:34px;font-size:17px;letter-spacing:-.01em;color:var(--mute);opacity:0;transform:translateY(6px)}
-.hhi b{font-weight:500;color:var(--ink);margin-left:.3em}
+.hhi{margin-top:36px;font-family:Geist,-apple-system,system-ui,sans-serif;font-size:30px;font-weight:400;letter-spacing:-.04em;line-height:1.1;text-align:center;padding:0 24px;color:var(--mute);opacity:0;transform:translateY(6px)}
+.hhi b{font-weight:600;color:var(--ink);margin-left:.25em}
 .hello.go .hicon{opacity:1;transform:none;transition:opacity .5s var(--ease),transform .8s var(--ease)}
 .hello.go .hname{opacity:1;transform:none;transition:opacity .5s var(--ease) .15s,transform .7s var(--ease) .15s}
 .hello.go .hhi{opacity:1;transform:none;transition:opacity .5s var(--ease) .55s,transform .7s var(--ease) .55s}
@@ -466,5 +466,24 @@ dialog.camd::backdrop{background:#000}
  -webkit-mask:radial-gradient(closest-side,transparent 34%,#000 36% 97%,transparent 98%);mask:radial-gradient(closest-side,transparent 34%,#000 36% 97%,transparent 98%)}
 .vin .vlab{position:absolute;inset:34%;border-radius:50%;background:var(--accent)}
 .vlab .hole{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--bg)}
-.vlab::after{content:"";position:absolute;left:50%;top:14%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:rgba(255,255,255,.55)}
+.vlab .vt{position:absolute;left:0;right:0;top:20%;text-align:center;color:#fff;font:600 17px/1 Geist,system-ui,sans-serif;letter-spacing:-.03em}
+.vlab .vs{position:absolute;right:17%;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.8);font:600 11px/1 Geist,system-ui,sans-serif}
+.vlab::after{content:"";position:absolute;left:24%;right:24%;bottom:27%;height:1.5px;border-radius:1px;background:rgba(255,255,255,.55)}
+.vin .vdisc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 40deg,rgba(255,255,255,.035) 0 3%,transparent 9% 37%,rgba(255,255,255,.03) 41%,transparent 46% 70%,rgba(0,0,0,.25) 74%,transparent 80%);-webkit-mask:radial-gradient(closest-side,transparent 40%,#000 41% 95%,transparent 95.5%);mask:radial-gradient(closest-side,transparent 40%,#000 41% 95%,transparent 95.5%)}
 @media (prefers-reduced-motion:reduce){.hello.go .vdisc{animation:none}}
+
+/* bottom navigation */
+.nav{flex:none;align-self:center;display:flex;align-items:center;gap:2px;margin:0 0 8px;padding:6px;border-radius:30px;background:color-mix(in srgb,var(--bg2) 88%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 0 0 1px var(--line),0 14px 34px -18px var(--shadow);position:relative;z-index:30}
+.ni{width:64px;height:50px;border:0;background:none;border-radius:24px;color:var(--mute);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;transition:color .2s,background .2s}
+.ni svg{width:23px;height:23px}
+.ni span{font-size:10.5px;font-weight:500;letter-spacing:0;line-height:1}
+.ni[aria-current]{color:var(--accent)}
+.ni:active{transform:scale(.94)}
+.ni.scan{width:58px}
+.ni.scan i{width:50px;height:50px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 8px 18px -8px color-mix(in srgb,var(--accent) 70%,transparent)}
+.ni.scan svg{width:25px;height:25px}
+.ni .nav-av{display:grid;place-items:center;width:23px;height:23px;line-height:0}
+.ni .nav-av svg{display:block;width:23px;height:23px}
+.ni .nav-av img{width:24px;height:24px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px var(--bg2),0 0 0 2.5px var(--line)}
+.ni.has[aria-current] .av img{box-shadow:0 0 0 1.5px var(--bg2),0 0 0 3px var(--accent)}
+.foot{height:30px}

@@ -69,7 +69,7 @@ function chrome(){
   document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-checked',b.dataset.sort===state.sort));
 }
 function render(){
-  chrome();
+  chrome();navPaint();
   const v=$('#view'),a=filtered(),foot=$('#foot');
   const who=$('#who');who.hidden=!state.friend;if(state.friend)who.innerHTML=`<span>@${esc(state.friend.username)} rafı · ${state.friend.recs.length} plak</span><button type="button" data-act="mine">Rafıma dön</button>`;
   {const L=$('#lists'),all=cur(),nw=all.filter(r=>r.want).length;L.innerHTML=`<button type="button" data-list="raf" aria-pressed="${state.list==='raf'}">Koleksiyon<i>${all.length-nw}</i></button><button type="button" data-list="want" aria-pressed="${state.list==='want'}">İstiyorum<i>${nw}</i></button>`;L.hidden=!all.length}
@@ -615,9 +615,13 @@ document.addEventListener('click',e=>{
   if(b){if(b.classList.contains('sl')&&!b.classList.contains('on')){centerOn(b,true);return}openDet(b.dataset.id);return}
 });
 document.addEventListener('keydown',e=>{if(state.view!=='crate'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
-$('#addBtn').onclick=()=>openForm();
+$('#addBtn').onclick=()=>{buzz();openForm();if(camSupported())setTimeout(openCam,60)};
+$('#homeBtn').onclick=()=>{buzz();if(state.friend){act('mine');return}const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
+$('#frBtn').onclick=()=>{buzz();act('acct')};
+$('#meBtn').onclick=()=>{buzz();act('me')};
+function navPaint(){const sr=$('#sr'),s=sr&&sr.classList.contains('on');const on=s?'search':state.friend?'friends':'home';document.querySelectorAll('#nav [data-n]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.n===on))}
 $('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
-$('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}};
+$('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}navPaint()};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
 $('#viewBtn').onclick=()=>{state.view=state.view==='crate'?'grid':'crate';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{centerOn(document.querySelector('.sl.on'));requestAnimationFrame(tilt)},120)});
@@ -783,7 +787,7 @@ $('#me').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b
 /* ---------- profile ---------- */
 let avUrl='';
 async function loadAvatar(){try{const b=await getCover('me-avatar');if(avUrl)URL.revokeObjectURL(avUrl);avUrl=b?URL.createObjectURL(b):''}catch{avUrl=''}meBtnPaint()}
-function meBtnPaint(){const b=$('#meBtn');if(!b)return;const has=!!avUrl;b.classList.toggle('has',has);if(has){b.dataset.svg=b.dataset.svg||b.innerHTML;b.innerHTML=`<img src="${avUrl}" alt="">`}else if(b.dataset.svg)b.innerHTML=b.dataset.svg}
+function meBtnPaint(){const m=$('#meBtn');const b=m&&m.querySelector('.nav-av');if(!b)return;m.classList.toggle('has',!!avUrl);const has=!!avUrl;b.classList.toggle('has',has);if(has){b.dataset.svg=b.dataset.svg||b.innerHTML;b.innerHTML=`<img src="${avUrl}" alt="">`}else if(b.dataset.svg)b.innerHTML=b.dataset.svg}
 const trMonth=d=>d.toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
 const ROW=(k,label,extra='',chev=true)=>`<button type="button" class="prow" data-p="${k}"><span>${label}</span>${extra}${chev?'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>':''}</button>`;
 async function openMe(){
@@ -891,10 +895,11 @@ async function greetName(){
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
-  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoş geldin</span><b class="l2"></b></div></div>';
+  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><span class="vt">BuPlak</span><span class="vs">A</span><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoş geldin</span><b class="l2"></b></div></div>';
   document.body.appendChild(h);
   const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
   const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.hhi span').textContent='Hoş geldin,'}
+  try{await Promise.race([Promise.all([document.fonts.load('600 30px Geist'),document.fonts.load('400 30px Geist')]),new Promise(r=>setTimeout(r,700))])}catch{}
   requestAnimationFrame(()=>h.classList.add('go'));
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,2900);
