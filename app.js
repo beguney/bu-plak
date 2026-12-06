@@ -1182,4 +1182,9 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
+// iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
+{const fix=()=>{if(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))return;if(window.scrollY||document.documentElement.scrollTop||document.body.scrollTop){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}};
+  document.addEventListener('focusout',()=>setTimeout(fix,60));document.addEventListener('focusout',()=>setTimeout(fix,350));
+  if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(fix,60));
+  addEventListener('scroll',()=>{if(!document.activeElement||!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))fix()},{passive:true});}
 }
