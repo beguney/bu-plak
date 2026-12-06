@@ -554,7 +554,7 @@ $('#acct').addEventListener('submit',async e=>{
 });
 
 /* ---------- welcome ---------- */
-const LOGO='<svg viewBox="0 0 40 30"><g fill="currentColor"><rect x="0" y="3" width="4" height="24" opacity=".55"/><rect x="6" y="3" width="4" height="24" opacity=".75"/></g><rect x="13" y="3" width="24" height="24" fill="currentColor"/><circle cx="25" cy="15" r="6" fill="var(--bg)"/><circle cx="25" cy="15" r="2" fill="#c8322a"/></svg>';
+const LOGO='<svg viewBox="0 0 40 30"><g fill="currentColor"><rect x="0" y="3" width="4" height="24" opacity=".55"/><rect x="6" y="3" width="4" height="24" opacity=".75"/></g><rect x="13" y="3" width="24" height="24" fill="currentColor"/><circle cx="25" cy="15" r="6" fill="var(--bg)"/><circle cx="25" cy="15" r="2" fill="var(--accent)"/></svg>';
 function showWelcome(){
   const w=$('#welcome');$('#wmark').innerHTML=LOGO;
   const g=cloudOn()&&(CFG.oauth||[]).includes('google');
