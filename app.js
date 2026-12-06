@@ -561,7 +561,7 @@ function showWelcome(){
   $('#wbtn').innerHTML=cloudOn()?`${g?`<button class="wb ghost" type="button" data-w="google">${OAUTH.google.i}<span>Google ile devam et</span></button>`:''}<div class="wrow"><button class="wb solid" type="button" data-w="up">Hesap aç</button><button class="wb ghost" type="button" data-w="in">Giriş yap</button></div><button class="wskip" type="button" data-w="skip">Hesapsız devam et<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`:`<button class="wb solid" type="button" data-w="skip">Başla</button>`;
   w.classList.remove('gone');requestAnimationFrame(()=>w.hidden=false);
 }
-function hideWelcome(){const w=$('#welcome');if(w.hidden)return;w.hidden=true;try{localStorage.setItem('plak-welcomed','1')}catch{}setTimeout(()=>w.classList.add('gone'),600)}
+function hideWelcome(){const w=$('#welcome');if(w.hidden)return;w.hidden=true;setTimeout(greet,500);try{localStorage.setItem('plak-welcomed','1')}catch{}setTimeout(()=>w.classList.add('gone'),600)}
 $('#welcome').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;buzz();if(b.dataset.w==='skip')hideWelcome();else if(b.dataset.w==='google')oauth('google');else openAccount(b.dataset.w)});
 
 /* ---------- events ---------- */
@@ -616,6 +616,28 @@ for(const d of document.querySelectorAll('dialog.sheet')){
   });
 }
 
+/* ---------- greeting ---------- */
+let greeted=false;
+async function greetName(){
+  let n='';
+  try{n=localStorage.getItem('plak-name')||''}catch{}
+  if(cloud.sb){try{
+    const {data}=await cloud.sb.auth.getSession();const u=data&&data.session&&data.session.user;
+    if(!u)return'';
+    const m=u.user_metadata||{};let full=(m.full_name||m.name||'').trim();
+    if(!full){const {data:p}=await cloud.sb.from('profiles').select('username,display_name').eq('id',u.id).maybeSingle();full=p?(p.display_name||p.username||''):''}
+    if(full){n=full.split(/\s+/)[0];n=n.charAt(0).toLocaleUpperCase('tr')+n.slice(1);try{localStorage.setItem('plak-name',n)}catch{}}
+  }catch{}}
+  return n;
+}
+async function greet(){
+  if(greeted)return;greeted=true;
+  const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),1500))]);
+  const g=document.createElement('div');g.className='greet';g.setAttribute('role','status');
+  g.innerHTML=n?`<span>Hoş geldin,</span> <b>${esc(n)}</b>`:'<b>Hoş geldin</b>';
+  document.body.appendChild(g);requestAnimationFrame(()=>requestAnimationFrame(()=>g.classList.add('on')));
+  setTimeout(()=>{g.classList.remove('on');setTimeout(()=>g.remove(),700)},2600);
+}
 /* ---------- boot ---------- */
 render();
 (async()=>{
@@ -626,6 +648,7 @@ render();
   if(!standalone&&!state.recs.length&&/iPhone|iPad|Android/i.test(navigator.userAgent))$('#status').textContent='İpucu: Paylaş menüsünden "Ana Ekrana Ekle" ile uygulama gibi açabilirsin.';
   let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
   if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
+  if($('#welcome').classList.contains('gone'))greet();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }
