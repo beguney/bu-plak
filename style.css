@@ -243,10 +243,17 @@ dialog[open] .disc{transform:translateX(32%) rotate(40deg)}
 @keyframes spin{from{transform:translateX(34%) rotate(0)}to{transform:translateX(34%) rotate(360deg)}}
 .wtxt h1{margin:0;font-size:clamp(34px,10vw,46px);line-height:1.02;font-weight:600;letter-spacing:-.045em;animation:rise .9s var(--ease) .5s both}
 .wtxt p{margin:14px 0 0;color:var(--mute);font-size:16px;max-width:34ch;animation:rise .9s var(--ease) .6s both}
-.wbtn{margin-top:30px;display:flex;flex-direction:column;gap:6px;animation:rise .9s var(--ease) .7s both}
-.wbtn .pbtn{width:100%;justify-content:center;height:54px;border-radius:27px;font-size:17px}
-.wbtn .tbtn{margin:0;height:46px;font-size:15px;color:var(--ink);font-weight:500}
-.wbtn .tbtn.m{color:var(--mute);font-weight:400;font-size:14px}
+.wbtn{margin-top:34px;display:flex;flex-direction:column;gap:10px;animation:rise .9s var(--ease) .65s both}
+.wrow{display:flex;gap:10px}
+.wbtn>.wb{flex:none;width:100%}
+.wb{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:50px;border-radius:12px;font:inherit;font-size:15.5px;font-weight:500;letter-spacing:-.01em;transition:transform .15s var(--ease),background .2s}
+.wb:active{transform:scale(.98)}
+.wb.solid{background:var(--ink);color:var(--bg);border:0}
+.wb.ghost{background:transparent;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.wb svg{width:18px;height:18px}
+.wskip{align-self:center;display:inline-flex;align-items:center;gap:6px;margin-top:8px;height:40px;padding:0 8px;background:none;border:0;font:inherit;font-size:14px;color:var(--mute);letter-spacing:-.005em}
+.wskip svg{width:15px;height:15px;transition:transform .2s var(--ease)}
+.wskip:active svg{transform:translateX(3px)}
 @media(orientation:landscape) and (max-height:540px){.welcome{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;column-gap:40px;padding-left:max(40px,env(safe-area-inset-left))}.wtop{grid-column:1/-1}.wart{grid-row:2/4;min-height:0}.wtxt h1{font-size:34px}.wbtn{margin-top:14px}}
 @media(min-width:700px){.welcome{align-items:center;text-align:center}.wtxt p{margin-inline:auto}.wbtn{width:360px}}
 /* google sign-in + legal */

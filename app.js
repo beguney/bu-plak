@@ -557,11 +557,12 @@ $('#acct').addEventListener('submit',async e=>{
 const LOGO='<svg viewBox="0 0 40 30"><g fill="currentColor"><rect x="0" y="3" width="4" height="24" opacity=".55"/><rect x="6" y="3" width="4" height="24" opacity=".75"/></g><rect x="13" y="3" width="24" height="24" fill="currentColor"/><circle cx="25" cy="15" r="6" fill="var(--bg)"/><circle cx="25" cy="15" r="2" fill="#c8322a"/></svg>';
 function showWelcome(){
   const w=$('#welcome');$('#wmark').innerHTML=LOGO;
-  $('#wbtn').innerHTML=cloudOn()?`<button class="pbtn" type="button" data-w="up">Hesap aç</button><button class="tbtn" type="button" data-w="in">Giriş yap</button><button class="tbtn m" type="button" data-w="skip">Hesapsız devam et</button>`:`<button class="pbtn" type="button" data-w="skip">Başla</button>`;
+  const g=cloudOn()&&(CFG.oauth||[]).includes('google');
+  $('#wbtn').innerHTML=cloudOn()?`${g?`<button class="wb ghost" type="button" data-w="google">${OAUTH.google.i}<span>Google ile devam et</span></button>`:''}<div class="wrow"><button class="wb solid" type="button" data-w="up">Hesap aç</button><button class="wb ghost" type="button" data-w="in">Giriş yap</button></div><button class="wskip" type="button" data-w="skip">Hesapsız devam et<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`:`<button class="wb solid" type="button" data-w="skip">Başla</button>`;
   w.classList.remove('gone');requestAnimationFrame(()=>w.hidden=false);
 }
 function hideWelcome(){const w=$('#welcome');if(w.hidden)return;w.hidden=true;try{localStorage.setItem('plak-welcomed','1')}catch{}setTimeout(()=>w.classList.add('gone'),600)}
-$('#welcome').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;buzz();if(b.dataset.w==='skip')hideWelcome();else openAccount(b.dataset.w)});
+$('#welcome').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;buzz();if(b.dataset.w==='skip')hideWelcome();else if(b.dataset.w==='google')oauth('google');else openAccount(b.dataset.w)});
 
 /* ---------- events ---------- */
 const pop=$('#pop'),menuBtn=$('#menuBtn');
