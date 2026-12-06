@@ -866,3 +866,11 @@ html,body{touch-action:manipulation}
 .del svg{width:18px;height:18px;flex:none}
 .del:active{transform:scale(.98);background:color-mix(in srgb,var(--red) 18%,transparent)}
 .del.sure{background:var(--red);color:#fff}
+/* artist letters above the shelf */
+.abc{flex:none;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:6px 18px 0;margin:0;-webkit-mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+.abc::-webkit-scrollbar{display:none}
+.abc button{flex:none;min-width:30px;height:30px;padding:0 6px;border:0;border-radius:15px;background:none;color:var(--faint);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.abc button.on{background:var(--pill);color:var(--pillink)}
+.lvh{margin:18px 0 2px;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.04em}
+.lvh:first-child{margin-top:4px}
+.abc+.heroc .dig{--cw:clamp(150px,min(72vw,calc(38vh - 22px)),380px)}

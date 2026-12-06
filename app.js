@@ -3,7 +3,7 @@
 const VN={crate:'Yan yana',dig:'Kasa',grid:'Izgara',list:'Liste'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={recs:[],view:'dig',q:'',genre:'',sort:'added',list:'raf'};
+const state={recs:[],view:'dig',q:'',genre:'',sort:'artist',list:'raf'};
 const urls=new Map(); // record id -> object URL of its stored cover
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
@@ -71,6 +71,12 @@ function chrome(){
   const dark=isDark();$('#themeBtn').innerHTML=dark?I.sun:I.moon;
   document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-checked',b.dataset.sort===state.sort));
 }
+const letterOf=r=>{const c=String(r.artist||'').trim().replace(/^the\s+/i,'').charAt(0).toLocaleUpperCase('tr');return /\p{L}/u.test(c)?c:'#'};
+const abcBar=a=>{if(state.sort!=='artist'||a.length<2)return'';const L=[...new Set(a.map(letterOf))];return`<div class="abc" id="abc">${L.map(l=>`<button type="button" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`};
+function abcMark(r){const b=$('#abc');if(!b||!r)return;const l=letterOf(r);b.querySelectorAll('button').forEach(x=>{const on=x.dataset.l===l;if(on!==x.classList.contains('on')){x.classList.toggle('on',on);if(on)b.scrollTo({left:x.offsetLeft-b.clientWidth/2+x.offsetWidth/2,behavior:'smooth'})}})}
+document.addEventListener('click',e=>{const x=e.target.closest('#abc [data-l]');if(!x)return;e.stopPropagation();buzz();
+  if(state.view==='dig'){const i=dig.recs.findIndex(r=>letterOf(r)===x.dataset.l);if(i>=0)digGo(i)}
+  else{const a=filtered(),i=a.findIndex(r=>letterOf(r)===x.dataset.l),c=$('#crate');if(c&&i>=0)centerOn(c.querySelectorAll('.sl')[i],true)}},true);
 function render(){
   chrome();navPaint();
   const v=$('#view'),a=filtered(),foot=$('#foot');
@@ -88,13 +94,13 @@ function render(){
     const showSec=!state.q&&!state.filt&&state.list==='raf';
     v.classList.toggle('home',showSec);
     const filt=state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'';
-    v.innerHTML=filt+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i><i class="dbk"><b>${esc(r.artist)}</b><s></s></i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
+    v.innerHTML=filt+abcBar(a)+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i><i class="dbk"><b>${esc(r.artist)}</b><s></s></i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
     dig.n=a.length;dig.recs=a;dig.c=Math.min(dig.c||0,a.length-1);dig.last=-1;digPaint(true);digBind();return;
   }
   if(state.view==='crate'){
     const showSec=!state.q&&!state.filt&&state.list==='raf';
     v.classList.toggle('home',showSec);
-    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+`<div class="heroc"><div class="crate" id="crate" tabindex="0" aria-label="Plak kasası"><i class="pad"></i>${a.map(r=>{const [b,c]=spineColors(r);const sp=`<span>${esc(r.artist)}  ·  ${esc(r.title)}</span>`;return `<button class="sl" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.artist+', '+r.title)}" style="--spb:${esc(b)};--spc:${esc(c)}"><div class="box">${cover(r,'','f')}<div class="bk"></div><div class="sp l">${sp}</div><div class="sp r">${sp}</div><div class="ed t"></div><div class="ed b"></div></div></button>`}).join('')}<i class="pad"></i><div class="floor"></div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
+    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+abcBar(a)+`<div class="heroc"><div class="crate" id="crate" tabindex="0" aria-label="Plak kasası"><i class="pad"></i>${a.map(r=>{const [b,c]=spineColors(r);const sp=`<span>${esc(r.artist)}  ·  ${esc(r.title)}</span>`;return `<button class="sl" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.artist+', '+r.title)}" style="--spb:${esc(b)};--spc:${esc(c)}"><div class="box">${cover(r,'','f')}<div class="bk"></div><div class="sp l">${sp}</div><div class="sp r">${sp}</div><div class="ed t"></div><div class="ed b"></div></div></button>`}).join('')}<i class="pad"></i><div class="floor"></div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
     lastOn=null;
     {const c=$('#crate');let st,touching=false;
      const snap=()=>{clearTimeout(st);st=setTimeout(()=>{if(touching)return;const on=c.querySelector('.sl.on');if(on&&Math.abs(on.offsetLeft+on.offsetWidth/2-c.clientWidth/2-c.scrollLeft)>1)centerOn(on,true)},130)};
@@ -104,7 +110,7 @@ function render(){
     requestAnimationFrame(tilt);
   }else{
     foot.textContent=`${a.length} plak`;v.classList.remove('home');
-    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+(state.view==='list'?`<div class="lvw">${a.map(r=>`<button class="lvi" type="button" data-id="${esc(r.id)}">${cover(r)}<span class="lvt"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg></button>`).join('')}</div>`:`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`);
+    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+(state.view==='list'?`<div class="lvw">${a.map((r,i)=>(state.sort==='artist'&&(i===0||letterOf(a[i-1])!==letterOf(r))?`<h5 class="lvh">${esc(letterOf(r))}</h5>`:'')+`<button class="lvi" type="button" data-id="${esc(r.id)}">${cover(r)}<span class="lvt"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg></button>`).join('')}</div>`:`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`);
   }
 }
 /* ---------- crate digging: records stand in a bin, you see their top edges and flip through ---------- */
@@ -130,7 +136,7 @@ function digPaint(force){
   const cur=Math.max(0,Math.min(dig.n-1,Math.round(c)));
   if(cur!==dig.last||force){if(dig.last>=0&&cur!==dig.last)buzz();dig.last=cur;const r=dig.recs[cur];
     els.forEach((el,i)=>el.classList.toggle('on',i===cur));
-    if(r){$('#cap').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span>`;$('#foot').textContent=`${cur+1} / ${dig.n}`}}
+    abcMark(r);if(r){$('#cap').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span>`;$('#foot').textContent=`${cur+1} / ${dig.n}`}}
 }
 function digQ(){if(!dig.raf)dig.raf=requestAnimationFrame(()=>{dig.raf=0;digPaint()})}
 function digGo(to){
@@ -170,7 +176,7 @@ function tilt(){
   });
   if(best!==lastOn){if(lastOn)lastOn.classList.remove('on');best&&best.classList.add('on')}
   if(best&&best!==lastOn){if(lastOn)buzz();lastOn=best;
-    const r=cur().find(x=>x.id===best.dataset.id);
+    const r=cur().find(x=>x.id===best.dataset.id);abcMark(r);
     if(r){$('#cap').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span>`;
       const all=[...items];$('#foot').textContent=`${all.indexOf(best)+1} / ${all.length}`}
   }
@@ -1337,7 +1343,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=92,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=93,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
