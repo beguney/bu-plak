@@ -49,39 +49,69 @@ jobs:
           sips -s format jpeg -z 1024 1024 "$GITHUB_WORKSPACE/icon-512-v5.png" --out $RUNNER_TEMP/i.jpg
           sips -s format png $RUNNER_TEMP/i.jpg --out "$ICON"
           sips -g hasAlpha "$ICON"
-      - name: Derle ve TestFlight'a yükle
+      - name: İmza önbelleği
+        if: steps.chk.outputs.ok == '1'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/certcache
+          key: buplak-dist-v1-${{ github.run_id }}
+          restore-keys: buplak-dist-v1-
+      - name: Sertifika ve profil
+        if: steps.chk.outputs.ok == '1'
+        run: |
+          set -e
+          W=$RUNNER_TEMP/sign; mkdir -p $W/state
+          if [ -f $RUNNER_TEMP/certcache/state.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASC_KEY_P8 -in $RUNNER_TEMP/certcache/state.enc | tar -xz -C $W/state || echo "önbellek açılamadı"
+          fi
+          python3 -m venv $RUNNER_TEMP/venv && $RUNNER_TEMP/venv/bin/pip -q install pyjwt cryptography
+          $RUNNER_TEMP/venv/bin/python ios-app/sign.py $W
+          if [ -f $W/new-cert ]; then
+            mkdir -p $RUNNER_TEMP/certcache
+            tar -cz -C $W/state . | openssl enc -aes-256-cbc -pbkdf2 -pass env:ASC_KEY_P8 -out $RUNNER_TEMP/certcache/state.enc
+            echo "save=1" >> $GITHUB_ENV
+          fi
+          KC=$RUNNER_TEMP/b.keychain-db
+          security create-keychain -p ci "$KC"; security set-keychain-settings -lut 7200 "$KC"; security unlock-keychain -p ci "$KC"
+          security import $W/dist.p12 -k "$KC" -P buplak -A -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KC"
+      - name: İmza önbelleğini kaydet
+        if: steps.chk.outputs.ok == '1' && env.save == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/certcache
+          key: buplak-dist-v1-${{ github.run_id }}
+      - name: Derle, imzala ve TestFlight'a yükle
         if: steps.chk.outputs.ok == '1'
         working-directory: ios-app/ios/App
         run: |
-          set -o pipefail
-          mkdir -p ~/.appstoreconnect/private_keys
-          KP=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
-          printf '%s\n' "$ASC_KEY_P8" > "$KP"
-          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KP -authenticationKeyID $ASC_KEY_ID"
-          # team keys need the issuer id; individual keys do not
-          [ -n "$ASC_ISSUER_ID" ] && AUTH="$AUTH -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          set -eo pipefail
+          W=$RUNNER_TEMP/sign
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath $RUNNER_TEMP/BuPlak.xcarchive archive $AUTH \
-            DEVELOPMENT_TEAM=$APPLE_TEAM_ID CODE_SIGN_STYLE=Automatic \
-            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -40
-          cat > $RUNNER_TEMP/export.plist <<PL
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>export</string>
-            <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
-          </dict></plist>
-          PL
-          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/BuPlak.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/out $AUTH
-          cd $RUNNER_TEMP/out && ls -la && unzip -q -o *.ipa -d ipa
-          A=$(ls -d ipa/Payload/*.app)
-          echo "== imza"; codesign -dvvv "$A" 2>&1 | grep -v '^CDHash\|^Hash' || true
-          echo "== yetkiler"; codesign -d --entitlements :- "$A" 2>/dev/null || true
-          echo "== gereksinim"; codesign -d -r- "$A" 2>&1 || true
-          echo "== doğrulama"; codesign --verify --deep --strict --verbose=4 "$A" 2>&1 || true
-          echo "== çerçeveler"; ls "$A/Frameworks" 2>/dev/null; for f in "$A"/Frameworks/*; do codesign -dv "$f" 2>&1 | grep -i 'Authority\|Identifier\|TeamIdentifier'; done
-          echo "== ikili"; file "$A/App"; ls -la "$A" | head -40
-          xcrun altool --upload-app -f *.ipa -t ios --apiKey "$ASC_KEY_ID" ${ASC_ISSUER_ID:+--apiIssuer "$ASC_ISSUER_ID"} 2>&1 | tail -30
+            -archivePath $RUNNER_TEMP/BuPlak.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=$APPLE_TEAM_ID \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} | tail -5
+          P=$RUNNER_TEMP/pkg; rm -rf $P; mkdir -p $P/Payload
+          cp -R $RUNNER_TEMP/BuPlak.xcarchive/Products/Applications/App.app $P/Payload/
+          A=$P/Payload/App.app
+          cp $W/profile.mobileprovision "$A/embedded.mobileprovision"
+          security cms -D -i $W/profile.mobileprovision > $W/prof.plist
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' $W/prof.plist > $W/ent.plist
+          /usr/libexec/PlistBuddy -c 'Set :get-task-allow false' $W/ent.plist || true
+          cat $W/ent.plist
+          ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$A/Info.plist")
+          REQ="designated => anchor apple generic and identifier \"$ID\" and (certificate leaf[field.1.2.840.113635.100.6.1.9] /* exists */ or certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\")"
+          if [ -d "$A/Frameworks" ]; then for f in "$A"/Frameworks/*; do codesign -f -s $(cat $W/cert.sha1) --keychain $RUNNER_TEMP/b.keychain-db "$f"; done; fi
+          codesign -f -s $(cat $W/cert.sha1) --keychain $RUNNER_TEMP/b.keychain-db --entitlements $W/ent.plist -r="$REQ" "$A"
+          codesign --verify --deep --strict --verbose=2 "$A"
+          codesign -d -r- "$A"
+          (cd $P && zip -qry BuPlak.ipa Payload)
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          xcrun altool --upload-app -f $P/BuPlak.ipa -t ios --apiKey "$ASC_KEY_ID" ${ASC_ISSUER_ID:+--apiIssuer "$ASC_ISSUER_ID"} 2>&1 | tail -30
           rm -f ~/.appstoreconnect/private_keys/*.p8
+      - name: Anahtar zincirini temizle
+        if: always() && steps.chk.outputs.ok == '1'
+        run: security delete-keychain $RUNNER_TEMP/b.keychain-db 2>/dev/null || true
