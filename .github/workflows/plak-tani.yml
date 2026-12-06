@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['supabase/functions/plak-tani/**']
+    paths: ['supabase/functions/plak-tani/**', '.github/workflows/plak-tani.yml']
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -21,6 +21,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         if: env.GEMINI_API_KEY != '' && env.SUPABASE_ACCESS_TOKEN != ''
         run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF" --yes
+      - name: Plak arşivi anahtarını Supabase'e koy (GitHub'a eklendiyse)
+        env:
+          PLAK_DB_TOKEN: ${{ secrets.PLAK_DB_TOKEN }}
+        if: env.PLAK_DB_TOKEN != '' && env.SUPABASE_ACCESS_TOKEN != ''
+        run: supabase secrets set PLAK_DB_TOKEN="$PLAK_DB_TOKEN" --project-ref "$PROJECT_REF" --yes
       - name: plak-tani fonksiyonunu kur
         if: env.SUPABASE_ACCESS_TOKEN != ''
         run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
