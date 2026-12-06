@@ -282,7 +282,7 @@ async function setCover(blob){
 $('#frm').addEventListener('submit',async e=>{
   e.preventDefault();formVals();if(e.submitter&&e.submitter.closest('.fab'))draft.want=e.submitter.value;
   if(!draft.artist||!draft.title){toast('Sanatçı ve albüm adı gerekli');return}
-  draft.want=draft.want==='1'||draft.want===true;const {_blob,_preview,_labelImg,_photo,_photoBack,_scan,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
+  draft.want=draft.want==='1'||draft.want===true;const {_blob,_preview,_labelImg,_photo,_photoBack,_scan,_official,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
   try{
     if(_blob){await putCover(rec.id,_blob);rec.hasCover=true;if(urls.has(rec.id))URL.revokeObjectURL(urls.get(rec.id));urls.set(rec.id,_preview)}
     if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
@@ -371,7 +371,8 @@ async function pickId(id){
       let r=await fetch(CAA+encodeURIComponent(id)+'/front-500').catch(()=>null);
       if((!r||!r.ok)&&rg.id)r=await fetch(CAA.replace('/release/','/release-group/')+encodeURIComponent(rg.id)+'/front-500').catch(()=>null);
       if(!r||!r.ok)throw 0;
-      await setCover(await r.blob());msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
+      const cb=await r.blob();await setCover(cb);
+      if(draft._scan){const sid=draft._scan;shrink(cb,360).then(t=>putCover('scan:'+sid,t)).then(()=>{const u=scanUrls.get(sid);if(u)URL.revokeObjectURL(u);scanUrls.delete(sid);scanSet(sid,{official:true})}).catch(()=>{})}msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
     }catch{
       if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
       else msg.textContent='Bilgiler dolduruldu; bu baskının kapağı bulunamadı, fotoğrafını çekebilirsin.'}
