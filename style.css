@@ -614,8 +614,8 @@ html .ni.scan svg.rec{width:24px;height:24px}
 
 /* Tara: just a realistic record */
 .tvin{display:block;margin:26px auto 0;width:min(80vw,330px);border:0;padding:0;background:none;opacity:1;transform:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tvin .vdisc{animation:vspin 8s linear infinite}
-.tvin.go .vdisc{animation-duration:1.2s}
+.tvin .vdisc{animation:vspin 16s linear infinite}
+.tvin.go .vdisc{animation-duration:2.4s}
 .tvin:active{transform:scale(.985)}
 .tvin .tring{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .tvin .tring text{font:600 8.6px Geist,system-ui,sans-serif;letter-spacing:2.6px;fill:rgba(255,255,255,.62)}
@@ -726,3 +726,15 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .welcome .wtop .hname,.acc-logo b{line-height:1}
 /* room for ş / g descenders inside the reveal mask */
 .spl-l{padding-bottom:.24em;margin-bottom:-.16em}
+/* empty shelf: one centred, slowly spinning record (same record as the opening) */
+.eart{display:flex;justify-content:center;margin:0 auto 30px}
+.vin.evin{width:min(46vw,190px);margin:0;opacity:1;transform:none;animation:rise .9s var(--ease) both}
+.evin .vdisc{animation:vspin 16s linear infinite}
+.evin .vlab .hole{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){.evin .vdisc{animation:none}}
+/* wordmark exactly as wide as the mark above it */
+.welcome .wtop .hname{font-size:calc(78px / 3.15);letter-spacing:-.04em}
+.acc-logo b{font-size:calc(84px / 3.15);letter-spacing:-.04em}
+.spl-top span{font-size:calc(78px / 3.15);letter-spacing:-.04em}
+@media (orientation:landscape) and (max-height:540px){.welcome .wtop .hname,.spl-top span{font-size:calc(60px / 3.15)}}
+.spl-top{gap:0}.spl-top span{line-height:1}

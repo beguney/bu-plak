@@ -79,7 +79,7 @@ function render(){
   if(!listRecs().length){
     if(state.friend){foot.textContent='';v.innerHTML='<div class="empty"><h2>Bu raf boş</h2><p>Arkadaşın henüz plak eklememiş.</p></div>';return}
     foot.textContent='';
-    v.innerHTML=`<div class="empty"><div class="art"><div class="sleeve"></div><div class="rec"></div></div><h2>Rafın boş</h2><p>İlk plağının arka kapağındaki barkodu çek. Kapak, baskı bilgileri ve parçalar kendiliğinden gelsin.</p><button class="pbtn" type="button" data-act="add">${I.plus}Plak ekle</button><button class="tbtn" type="button" data-act="restore">Yedekten geri yükle</button></div>`;
+    v.innerHTML=`<div class="empty"><div class="eart"><div class="vin evin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div></div><h2>Rafın boş</h2><p>İlk plağının arka kapağındaki barkodu çek. Kapak, baskı bilgileri ve parçalar kendiliğinden gelsin.</p><button class="pbtn" type="button" data-act="add">${I.plus}Plak ekle</button><button class="tbtn" type="button" data-act="restore">Yedekten geri yükle</button></div>`;
     return;
   }
   if(!a.length){foot.textContent='';v.innerHTML='<div class="empty"><h2>Bulunamadı</h2><p>Başka bir şey aramayı dene.</p></div>';return}
