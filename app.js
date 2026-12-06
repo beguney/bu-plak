@@ -56,7 +56,7 @@ function spineColors(r){
   const h=hash((r.artist||'')+(r.title||''))%360;return [`hsl(${h} 22% 26%)`,'rgba(255,255,255,.9)'];
 }
 const FAB=(a,b)=>`<div class="fab"><button class="fb solid" ${a}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="12" rx="1.5"/><path d="M7 5h10M9 2.5h6"/></svg><span>Koleksiyona ekle</span></button><button class="fb ghost" ${b}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>İstiyorum</span></button></div>`;
-const listRecs=()=>cur().filter(r=>state.list==='want'?!!r.want:!r.want);
+const listRecs=()=>cur().filter(r=>(state.list==='want'?!!r.want:!r.want)&&(!state.filt||state.filt.fn(r)));
 function filtered(){
   const q=state.q.toLocaleLowerCase('tr');
   const a=listRecs().filter(r=>!q||[r.artist,r.title,r.label,r.catno,r.year,r.genre,r.notes].join(' ').toLocaleLowerCase('tr').includes(q));
@@ -82,7 +82,9 @@ function render(){
   }
   if(!a.length){foot.textContent='';v.innerHTML='<div class="empty"><h2>Bulunamadı</h2><p>Başka bir şey aramayı dene.</p></div>';return}
   if(state.view==='crate'){
-    v.innerHTML=`<div class="crate" id="crate" tabindex="0" aria-label="Plak kasası"><i class="pad"></i>${a.map(r=>{const [b,c]=spineColors(r);const sp=`<span>${esc(r.artist)}  ·  ${esc(r.title)}</span>`;return `<button class="sl" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.artist+', '+r.title)}" style="--spb:${esc(b)};--spc:${esc(c)}"><div class="box">${cover(r,'','f')}<div class="bk"></div><div class="sp l">${sp}</div><div class="sp r">${sp}</div><div class="ed t"></div><div class="ed b"></div></div></button>`}).join('')}<i class="pad"></i><div class="floor"></div></div><div class="cap" id="cap"></div>`;
+    const showSec=!state.q&&!state.filt&&state.list==='raf';
+    v.classList.toggle('home',showSec);
+    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+`<div class="heroc"><div class="crate" id="crate" tabindex="0" aria-label="Plak kasası"><i class="pad"></i>${a.map(r=>{const [b,c]=spineColors(r);const sp=`<span>${esc(r.artist)}  ·  ${esc(r.title)}</span>`;return `<button class="sl" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.artist+', '+r.title)}" style="--spb:${esc(b)};--spc:${esc(c)}"><div class="box">${cover(r,'','f')}<div class="bk"></div><div class="sp l">${sp}</div><div class="sp r">${sp}</div><div class="ed t"></div><div class="ed b"></div></div></button>`}).join('')}<i class="pad"></i><div class="floor"></div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
     lastOn=null;
     {const c=$('#crate');let st,touching=false;
      const snap=()=>{clearTimeout(st);st=setTimeout(()=>{if(touching)return;const on=c.querySelector('.sl.on');if(on&&Math.abs(on.offsetLeft+on.offsetWidth/2-c.clientWidth/2-c.scrollLeft)>1)centerOn(on,true)},130)};
@@ -91,8 +93,8 @@ function render(){
      c.addEventListener('touchend',()=>{touching=false;snap()},{passive:true});}
     requestAnimationFrame(tilt);
   }else{
-    foot.textContent=`${a.length} plak`;
-    v.innerHTML=`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`;
+    foot.textContent=`${a.length} plak`;v.classList.remove('home');
+    v.innerHTML=(state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'')+`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`;
   }
 }
 let lastOn=null;
@@ -590,6 +592,8 @@ const closePop=()=>{pop.hidden=true;menuBtn.setAttribute('aria-expanded','false'
 function act(a){
   closePop();
   if(a==='mine'){closeFriendShelf();return}
+  if(a==='unfilt'){state.filt=null;render();return}
+  if(a==='editfolder'&&state.filt&&state.filt.folder){openFolder(state.filt.folder);return}
   if(a==='me'){openMe();return}
   if(a==='acct'){if(cloud.user&&cloud.profile)loadFriends().then(()=>openAccount()).catch(()=>openAccount());else openAccount();return}
   if(a==='add')openForm();else if(a==='motion')toggleMotion();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
@@ -638,6 +642,67 @@ for(const d of document.querySelectorAll('dialog.sheet')){
 }
 
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b||b.dataset.list===state.list)return;state.list=b.dataset.list;try{localStorage.setItem('plak-list',state.list)}catch{}buzz();render()});
+/* ---------- home sections ---------- */
+const SECS=[['spin','Bugün ne çalsam'],['recent','Son eklenenler'],['artists','Sanatçılar'],['genres','Türler'],['folders','Klasörler'],['want','İstiyorum']];
+function secPrefs(){let p=[];try{p=JSON.parse(localStorage.getItem('plak-sections')||'[]')}catch{}const ids=SECS.map(x=>x[0]);p=p.filter(x=>ids.includes(x.id));ids.forEach(id=>{if(!p.find(x=>x.id===id))p.push({id,on:true})});return p}
+function folders(){try{return JSON.parse(localStorage.getItem('plak-folders')||'[]')}catch{return[]}}
+function saveFolders(f){try{localStorage.setItem('plak-folders',JSON.stringify(f))}catch{}}
+let spinId='';
+const H=(t,more)=>`<div class="sh"><h3>${t}</h3>${more||''}</div>`;
+const ARW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+function homeSections(){
+  const all=cur(),own=all.filter(r=>!r.want),want=all.filter(r=>r.want),ro=!!state.friend;
+  const out=[];
+  for(const {id,on} of secPrefs()){if(!on)continue;
+    if(id==='spin'&&own.length>1){let r=own.find(x=>x.id===spinId);if(!r){const day=Math.floor(Date.now()/864e5);r=own[hash(day+':'+own.length)%own.length];spinId=r.id}
+      out.push(`<section class="hs">${H('Bugün ne çalsam')}<div class="spin"><button type="button" class="sp-c" data-id="${esc(r.id)}">${cover(r)}</button><div class="sp-t"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span><button type="button" class="sp-n" data-h="spin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5"/></svg>Başka bir tane</button></div></div></section>`)}
+    if(id==='recent'&&own.length){const a=[...own].sort((x,y)=>(y.added||0)-(x.added||0)).slice(0,12);
+      out.push(`<section class="hs">${H('Son eklenenler')}<div class="row">${a.map(r=>`<button type="button" class="rc" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div></section>`)}
+    if(id==='artists'&&own.length){const m=new Map();own.forEach(r=>{const k=(r.artist||'').trim();if(!k)return;const e=m.get(k)||{n:0,r};e.n++;m.set(k,e)});const a=[...m].sort((x,y)=>y[1].n-x[1].n||x[0].localeCompare(y[0],'tr')).slice(0,20);
+      out.push(`<section class="hs">${H('Sanatçılar')}<div class="row">${a.map(([k,e])=>`<button type="button" class="ar" data-h="artist" data-v="${esc(k)}"><div class="ar-i">${cover(e.r)}</div><b>${esc(k)}</b><span>${e.n} plak</span></button>`).join('')}</div></section>`)}
+    if(id==='genres'){const m=new Map();own.forEach(r=>String(r.genre||'').split(/[,/;]/).map(g=>g.trim()).filter(Boolean).forEach(g=>{const e=m.get(g)||{n:0,r};e.n++;m.set(g,e)}));
+      if(m.size)out.push(`<section class="hs">${H('Türler')}<div class="row">${[...m].sort((x,y)=>y[1].n-x[1].n).map(([g,e])=>`<button type="button" class="gn" data-h="genre" data-v="${esc(g)}"><div class="gn-i">${cover(e.r)}</div><b>${esc(g)}</b><span>${e.n} plak</span></button>`).join('')}</div></section>`)}
+    if(id==='folders'&&!ro){const f=folders();
+      out.push(`<section class="hs">${H('Klasörler')}<div class="row">${f.map(x=>{const rs=x.ids.map(i=>state.recs.find(r=>r.id===i)).filter(Boolean);return `<button type="button" class="fd" data-h="folder" data-v="${esc(x.id)}"><div class="fd-i">${rs.slice(0,4).map(r=>cover(r)).join('')||''}</div><b>${esc(x.name)}</b><span>${rs.length} plak</span></button>`}).join('')}<button type="button" class="fd new" data-h="newfolder"><div class="fd-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><b>Yeni klasör</b><span>Kendi listeni yap</span></button></div></section>`)}
+    if(id==='want'){
+      out.push(`<section class="hs">${H('İstiyorum',want.length?`<button type="button" class="more" data-h="wantall">Tümü ${ARW}</button>`:'')}${want.length?`<div class="row">${want.slice(0,12).map(r=>`<button type="button" class="rc" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`:`<div class="wempty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><b>Henüz istek yok</b><span>Plak eklerken "İstiyorum"a bas.</span></div>`}</section>`)}
+  }
+  return `<div class="secs">${out.join('')}<button type="button" class="secedit" data-h="edit">Bölümleri düzenle</button></div>`;
+}
+function setFilt(label,fn){state.filt={label,fn};state.list='raf';$('#view').scrollTo({top:0});render();buzz()}
+$('#view').addEventListener('scroll',()=>{$('#foot').classList.toggle('dim',$('#view').scrollTop>60)},{passive:true});
+$('#view').addEventListener('click',e=>{
+  const b=e.target.closest('[data-h]');if(!b)return;e.stopPropagation();const h=b.dataset.h,v=b.dataset.v;
+  if(h==='spin'){const own=cur().filter(r=>!r.want);if(own.length<2)return;let r;do{r=own[Math.floor(Math.random()*own.length)]}while(r.id===spinId);spinId=r.id;const sc=$('#view').scrollTop;render();$('#view').scrollTop=sc;buzz();return}
+  if(h==='artist')return setFilt(v,r=>(r.artist||'').trim()===v);
+  if(h==='genre')return setFilt('Tür: '+v,r=>String(r.genre||'').split(/[,/;]/).map(g=>g.trim()).includes(v));
+  if(h==='folder'){const f=folders().find(x=>x.id===v);if(!f)return;state.filt={label:'Klasör: '+f.name,fn:r=>folders().find(x=>x.id===v)?.ids.includes(r.id),folder:v};state.list='raf';$('#view').scrollTo({top:0});render();return}
+  if(h==='newfolder')return openFolder();
+  if(h==='wantall'){state.list='want';try{localStorage.setItem('plak-list','want')}catch{}$('#view').scrollTo({top:0});render();return}
+  if(h==='edit')return openSecEdit();
+},true);
+function openFolder(fid){
+  const d=$('#me');const f=fid?folders().find(x=>x.id===fid):{id:'f'+Date.now().toString(36),name:'',ids:[]};const own=state.recs.filter(r=>!r.want).sort((a,b)=>(a.artist||'').localeCompare(b.artist||'','tr'));
+  d.innerHTML=`<form id="fdf" style="display:contents"><div class="nav"><button class="tx" type="button" data-f="close">Vazgeç</button><span class="t">${fid?'Klasörü düzenle':'Yeni klasör'}</span><button class="tx b" type="submit">Kaydet</button></div>
+  <div class="scroll"><div class="fg"><div class="fr"><label for="fdn">Adı</label><input id="fdn" name="n" value="${esc(f.name)}" placeholder="Örn. Pazar sabahı" required></div></div>
+  <div class="pg"><h4>Plaklar</h4>${own.map(r=>`<label class="prow ck"><span>${esc(r.title)}<small>${esc(r.artist)}</small></span><input type="checkbox" name="i" value="${esc(r.id)}"${f.ids.includes(r.id)?' checked':''}><i class="cb"></i></label>`).join('')||'<p class="msg">Önce koleksiyonuna plak ekle.</p>'}</div>
+  ${fid?'<button class="del" type="button" data-f="del">Klasörü sil</button>':''}</div></form>`;
+  d.dataset.fid=f.id;d._f=f;if(!d.open)d.showModal();
+}
+$('#me').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const d=$('#me');if(b.dataset.f==='close')return sheetClose(d);if(b.dataset.f==='del'){saveFolders(folders().filter(x=>x.id!==d.dataset.fid));state.filt=null;sheetClose(d);render();toast('Klasör silindi')}});
+$('#me').addEventListener('submit',e=>{if(e.target.id!=='fdf')return;e.preventDefault();const d=$('#me'),fd=new FormData(e.target);const name=String(fd.get('n')||'').trim();if(!name){toast('Klasöre bir ad ver');return}
+  const f={...d._f,name,ids:fd.getAll('i').map(String)};const all=folders();const i=all.findIndex(x=>x.id===f.id);i<0?all.push(f):all[i]=f;saveFolders(all);sheetClose(d);if(state.filt&&state.filt.folder===f.id)state.filt.label='Klasör: '+name;render();toast('Klasör kaydedildi');buzz()});
+function openSecEdit(){
+  const d=$('#me');const p=secPrefs();const name=id=>SECS.find(x=>x[0]===id)[1];
+  d.innerHTML=`<div class="nav"><span style="width:60px"></span><span class="t">Bölümleri düzenle</span><button class="tx b" type="button" data-s="done">Bitti</button></div><div class="scroll"><p class="msg" style="text-align:left;margin:4px 22px 10px">Göz simgesiyle gizle ya da göster, oklarla sırasını değiştir.</p><div class="pg">${p.map((x,i)=>`<div class="prow se${x.on?'':' off'}" data-id="${x.id}"><button type="button" class="eye" data-s="eye" aria-label="${x.on?'Gizle':'Göster'}">${x.on?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.6M6.6 6.6A17 17 0 0 0 2.5 12S6 18 12 18a9 9 0 0 0 4-.9"/></svg>'}</button><span>${name(x.id)}</span><button type="button" class="mv" data-s="up" aria-label="Yukarı"${i?'':' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" class="mv" data-s="down" aria-label="Aşağı"${i<p.length-1?'':' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></div>`).join('')}</div></div>`;
+  if(!d.open)d.showModal();
+}
+$('#me').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const d=$('#me');if(b.dataset.s==='done'){sheetClose(d);render();return}
+  const id=b.closest('[data-id]').dataset.id;const p=secPrefs();const i=p.findIndex(x=>x.id===id);
+  if(b.dataset.s==='eye')p[i].on=!p[i].on;
+  if(b.dataset.s==='up'&&i>0)[p[i-1],p[i]]=[p[i],p[i-1]];
+  if(b.dataset.s==='down'&&i<p.length-1)[p[i+1],p[i]]=[p[i],p[i+1]];
+  try{localStorage.setItem('plak-sections',JSON.stringify(p))}catch{}buzz();openSecEdit()});
 /* ---------- profile ---------- */
 let avUrl='';
 async function loadAvatar(){try{const b=await getCover('me-avatar');if(avUrl)URL.revokeObjectURL(avUrl);avUrl=b?URL.createObjectURL(b):''}catch{avUrl=''}meBtnPaint()}
