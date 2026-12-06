@@ -12,23 +12,19 @@ jobs:
       PROJECT_REF: wagogmqayrfkzzuphcwc
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        if: env.SUPABASE_ACCESS_TOKEN != ''
-        with:
-          version: latest
       - name: Gemini anahtarını Supabase'e koy (GitHub'a eklendiyse)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         if: env.GEMINI_API_KEY != '' && env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF" --yes
+        run: npx -y supabase@latest secrets set GEMINI_API_KEY="$GEMINI_API_KEY" --project-ref "$PROJECT_REF" --yes
       - name: Plak arşivi anahtarını Supabase'e koy (GitHub'a eklendiyse)
         env:
           PLAK_DB_TOKEN: ${{ secrets.PLAK_DB_TOKEN }}
         if: env.PLAK_DB_TOKEN != '' && env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase secrets set PLAK_DB_TOKEN="$PLAK_DB_TOKEN" --project-ref "$PROJECT_REF" --yes
+        run: npx -y supabase@latest secrets set PLAK_DB_TOKEN="$PLAK_DB_TOKEN" --project-ref "$PROJECT_REF" --yes
       - name: plak-tani fonksiyonunu kur
         if: env.SUPABASE_ACCESS_TOKEN != ''
-        run: supabase functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
+        run: npx -y supabase@latest functions deploy plak-tani --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
       - name: Token eksik
         if: env.SUPABASE_ACCESS_TOKEN == ''
         run: echo "SUPABASE_ACCESS_TOKEN secret eklenmemiş, fonksiyon kurulmadı." && exit 1
