@@ -413,8 +413,9 @@ async function aiFind(img,mode,code){
       if(!(data&&data.session)){const {error}=await cloud.sb.auth.signInAnonymously();if(error)return{err:/disabled|not enabled/i.test(error.message)?'Hesapsız tanıma kapalı (Supabase\'de misafir girişi açılmalı).':'Tanıma servisine bağlanılamadı.'}}}
     const data=img?await b64(await shrink(img,1024)):'';
     const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:img?{image:data,mode,barcode:code||''}:{barcode:code}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),25000))]);
-    if(r.error){const st=r.error.context&&r.error.context.status;let code='';try{code=(await r.error.context.json()).error||''}catch{}
-      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'Gemini\'nin ücretsiz kotası şu an dolu (dakikalık ya da günlük), biraz sonra tekrar dene':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
+    if(r.error){const st=r.error.context&&r.error.context.status;let code='',det='';try{const j=await r.error.context.json();code=j.error||'';det=j.detail||''}catch{}
+      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'Gemini\'nin ücretsiz kotası şu an dolu (dakikalık ya da günlük), biraz sonra tekrar dene':r.error.message==='timeout'?'yanıt gelmedi':/ 404 /.test(det)&&!/ (400|403|500|503) /.test(det)?'Gemini modelleri bu anahtarda açık değil':det?'Gemini hata verdi ('+det.split(' | ')[0].slice(0,140)+')':`hata ${st||''} ${code}`.trim();
+      if(det)console.warn('plak-tani',det);
       return{err:'Tanıma servisi çalışmadı: '+why+'.'}}
     if(!r.data||r.data.error)return{err:'Tanıma servisi çalışmadı: '+((r.data&&r.data.error)||'boş yanıt')+'.'};
     return r.data;

@@ -8,7 +8,37 @@ const cors = {
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
-const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite"].filter(Boolean) as string[];
+// Current free-tier models first (2.5 is only open to keys that used it before). 404 = model not available → try next.
+const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[])];
+
+// Calls models in order; keeps every model's error so the app can show the real reason.
+async function gemini(key: string, payload: Record<string, unknown>, parse: (t: string) => unknown) {
+  const errs: string[] = [];
+  let limit = false;
+  for (const m of MODELS) {
+    let r: Response;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(payload),
+      });
+    } catch (e) { errs.push(`${m}: ağ ${String(e).slice(0, 60)}`); continue; }
+    if (!r.ok) {
+      const b = await r.text().catch(() => "");
+      let msg = ""; try { msg = JSON.parse(b)?.error?.message || ""; } catch { msg = b; }
+      if (r.status === 429) limit = true;
+      errs.push(`${m}: ${r.status} ${msg.replace(/\s+/g, " ").slice(0, 120)}`);
+      continue;
+    }
+    const j = await r.json();
+    const t = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+    try { const o = parse(t); if (o) return { ok: o }; } catch { /* fallthrough */ }
+    errs.push(`${m}: cevap okunamadı`);
+  }
+  console.log("plak-tani errors", errs);
+  const keyBad = errs.some((e) => / (400|403) .*(API key|PERMISSION)/i.test(e));
+  return { err: keyBad ? "nokey" : limit && errs.every((e) => / 429 | 404 /.test(e)) ? "limit" : "fail", detail: errs.join(" | ").slice(0, 600), limit };
+}
+const fail = (g: { err?: string; detail?: string }) => json({ error: g.err, detail: g.detail }, g.err === "limit" ? 429 : 502);
 
 const PROMPT = `You are looking at a photo of a vinyl record: a front cover, a back cover, or the round paper label in the middle of the disc.
 Identify the release. Read every visible text (artist, album title, record company, catalogue number, side, year) and use your knowledge of album artwork.
@@ -26,21 +56,12 @@ async function barcodeLookup(code: string, key: string) {
   const prompt = `Find the music release (vinyl record, CD or cassette) with the barcode / UPC / EAN "${code}". Search the web.
 Reply ONLY with JSON: {"artist":string,"title":string,"label":string,"catno":string,"year":string,"barcode":"${code}","confidence":number}
 Use "" when unsure. confidence 0-1. Keep original spelling.`;
-  let last = "";
-  for (const m of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }),
-    });
-    if (r.status === 404) { last = "model"; continue; }
-    if (r.status === 429) { last = "limit"; continue; } // each model has its own free quota
-    if (!r.ok) { last = `gemini ${r.status}`; continue; }
-    const j = await r.json();
-    const t = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
-    try { const o = parseJson(t); if (o) return json(pick(o)); last = "parse"; } catch { last = "parse"; }
-  }
-  return json({ error: last || "fail" }, last === "limit" ? 429 : 502);
+  const contents = [{ parts: [{ text: prompt }] }];
+  const parse = (t: string) => { const o = parseJson(t); return o ? pick(o) : null; };
+  let g = await gemini(key, { contents, tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }, parse);
+  // grounding unavailable on this key/model → ask the model's own knowledge
+  if (!g.ok && !g.limit) g = await gemini(key, { contents, generationConfig: { temperature: 0 } }, parse);
+  return g.ok ? json(g.ok) : fail(g);
 }
 
 Deno.serve(async (req) => {
@@ -67,26 +88,9 @@ Deno.serve(async (req) => {
   if (!img || img.length > 2_800_000) return json({ error: "image" }, 400);
   const hint = (code ? `The barcode printed on it is ${code}. ` : "") + (body.mode === "label" ? "This photo is most likely the centre label of the disc." : body.mode === "back" ? "This photo is most likely the back cover." : "This photo is most likely the front cover.");
 
-  let last = "";
-  for (const m of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: PROMPT + "\n" + hint }, { inline_data: { mime_type: "image/jpeg", data: img } }] }],
-        generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
-      }),
-    });
-    if (r.status === 404) { last = "model"; continue; }
-    if (r.status === 429) { last = "limit"; continue; } // each model has its own free quota
-    if (!r.ok) { last = `gemini ${r.status}`; continue; }
-    const j = await r.json();
-    const t = j?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
-    try {
-      const o = JSON.parse(t.replace(/^```(json)?|```$/g, "").trim());
-      const s = (v: unknown) => String(v ?? "").trim().slice(0, 200);
-      return json({ artist: s(o.artist), title: s(o.title), label: s(o.label), catno: s(o.catno), year: s(o.year), barcode: s(o.barcode).replace(/\D/g, ""), confidence: Number(o.confidence) || 0 });
-    } catch { last = "parse"; }
-  }
-  return json({ error: last || "fail" }, last === "limit" ? 429 : 502);
+  const g = await gemini(key, {
+    contents: [{ parts: [{ text: PROMPT + "\n" + hint }, { inline_data: { mime_type: "image/jpeg", data: img } }] }],
+    generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
+  }, (t) => pick(JSON.parse(t.replace(/^```(json)?|```$/g, "").trim())));
+  return g.ok ? json(g.ok) : fail(g);
 });
