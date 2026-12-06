@@ -2,7 +2,7 @@
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={recs:[],view:localStorage.getItem('plak-view')||'crate',q:'',genre:'',sort:'added'};
+const state={recs:[],view:(localStorage.getItem('plak-view')==='grid'?'grid':'crate'),q:'',genre:'',sort:'added'};
 const urls=new Map(); // record id -> object URL of its stored cover
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
@@ -34,49 +34,58 @@ async function load(){
 
 /* ---------- rendering ---------- */
 const I={
-  chev:'<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5 6 7.5l3-3"/></svg>',
-  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.3l1.6-2.2h7.2L17.2 7h2.3A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.6" r="3.6"/></svg>',
-  mag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.3l1.6-2.2h7.2L17.2 7h2.3A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.6" r="3.6"/></svg>',
+  mag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  crate:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6.5 7 8v11l-4-1.5zM9 7l6-1.5v13L9 20zM17 5.5 21 7v11l-4 1.5z"/></svg>',
+  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6.5" height="6.5"/><rect x="13.5" y="4" width="6.5" height="6.5"/><rect x="4" y="13.5" width="6.5" height="6.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>'
 };
-function cover(r,src){
+function cover(r,src,cls){
   const u=src||urls.get(r.id)||(r.coverUrl&&/^https:\/\//.test(r.coverUrl)?r.coverUrl:'');
-  if(u)return `<div class="cov"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></div>`;
+  const c=cls?` ${cls}`:'';
+  if(u)return `<div class="cov${c}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async" draggable="false"></div>`;
   const h=hash((r.artist||'')+(r.title||''))%360;
-  return `<div class="cov"><div class="gen" style="background:hsl(${h} 28% 30%)"><span>${esc(r.artist)}</span><div><hr><b>${esc(r.title)}</b></div></div></div>`;
+  return `<div class="cov${c}"><div class="gen" style="background:hsl(${h} 22% 28%)"><span>${esc(r.artist)}</span><b>${esc(r.title)}</b></div></div>`;
+}
+function spineColors(r){
+  const m=String(tone(r)).match(/\d+/g);
+  if(r.color&&m&&m.length>=3){const [R,G,B]=m.map(Number),L=(R*299+G*587+B*114)/1000;return [r.color,L>150?'rgba(0,0,0,.78)':'rgba(255,255,255,.9)']}
+  const h=hash((r.artist||'')+(r.title||''))%360;return [`hsl(${h} 22% 26%)`,'rgba(255,255,255,.9)'];
 }
 function filtered(){
   const q=state.q.toLocaleLowerCase('tr');
-  const a=state.recs.filter(r=>(!state.genre||r.genre===state.genre)&&(!q||[r.artist,r.title,r.label,r.catno,r.year,r.notes].join(' ').toLocaleLowerCase('tr').includes(q)));
+  const a=state.recs.filter(r=>!q||[r.artist,r.title,r.label,r.catno,r.year,r.genre,r.notes].join(' ').toLocaleLowerCase('tr').includes(q));
   const k=state.sort;
   return a.sort((x,y)=>k==='added'?(y.added||0)-(x.added||0):k==='year'?(Number(x.year)||9999)-(Number(y.year)||9999):String(x[k]||'').localeCompare(String(y[k]||''),'tr'));
 }
-const SORTS=[['added','Son eklenen'],['artist','Sanatçı'],['title','Albüm'],['year','Yıl']];
-function stats(){
-  const r=state.recs,ar=new Set(r.map(x=>x.artist)).size;
-  $('#stats').textContent=r.length?`${r.length} plak · ${ar} sanatçı`:'';
-  const gs=[...new Set(r.map(x=>x.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
-  const c=$('#chips');
-  if(r.length<2){c.innerHTML='';c.hidden=true;return}
-  c.hidden=false;
-  c.innerHTML=`<label class="chip">${I.chev}<select id="sort" aria-label="Sırala">${SORTS.map(([k,l])=>`<option value="${k}"${k===state.sort?' selected':''}>${l}</option>`).join('')}</select></label>`+
-    (gs.length>1?[['','Tümü'],...gs.map(g=>[g,g])].map(([v,l])=>`<button type="button" class="chip" data-genre="${esc(v)}" aria-pressed="${state.genre===v}">${esc(l)}</button>`).join(''):'');
+function chrome(){
+  $('#viewBtn').innerHTML=state.view==='crate'?I.grid:I.crate;
+  const dark=isDark();$('#themeBtn').innerHTML=dark?I.sun:I.moon;
+  document.querySelectorAll('[data-sort]').forEach(b=>b.setAttribute('aria-checked',b.dataset.sort===state.sort));
 }
 function render(){
-  stats();
-  document.querySelectorAll('.tabbar button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===state.view));
-  const v=$('#view'),a=filtered();
+  chrome();
+  const v=$('#view'),a=filtered(),foot=$('#foot');
   if(!state.recs.length){
-    v.innerHTML=`<div class="empty"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="72" cy="60" r="40" fill="#111"/><circle cx="72" cy="60" r="31" fill="none" stroke="#262626"/><circle cx="72" cy="60" r="24" fill="none" stroke="#262626"/><circle cx="72" cy="60" r="13" fill="#e0301e"/><circle cx="72" cy="60" r="2" fill="#f2f2f7"/><rect x="10" y="20" width="58" height="80" rx="2" fill="var(--card)" stroke="var(--sep)"/></svg><h2>İlk plağını ekle</h2><p>Arka kapaktaki barkodun fotoğrafını çek. Kapak, baskı bilgileri ve parça listesi kendiliğinden gelsin.</p><button class="btn pri" type="button" data-act="add">Plak ekle</button><button class="btn" type="button" data-act="restore">Yedekten geri yükle</button></div>`;
+    foot.textContent='';
+    v.innerHTML=`<div class="empty"><div class="art"><div class="sleeve"></div><div class="rec"></div></div><h2>Rafın boş</h2><p>İlk plağının arka kapağındaki barkodu çek. Kapak, baskı bilgileri ve parçalar kendiliğinden gelsin.</p><button class="pbtn" type="button" data-act="add">${I.plus}Plak ekle</button><button class="tbtn" type="button" data-act="restore">Yedekten geri yükle</button></div>`;
     return;
   }
-  if(!a.length){v.innerHTML='<div class="empty"><h2>Sonuç yok</h2><p>Başka bir şey aramayı dene.</p></div>';return}
+  if(!a.length){foot.textContent='';v.innerHTML='<div class="empty"><h2>Bulunamadı</h2><p>Başka bir şey aramayı dene.</p></div>';return}
   if(state.view==='crate'){
-    v.innerHTML=`<div class="crate" id="crate" tabindex="0" aria-label="Plak kasası">${a.map(r=>`<button class="sl" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r)}</button>`).join('')}</div><div class="now" id="now"></div>`;
-    $('#crate').addEventListener('scroll',()=>requestAnimationFrame(tilt),{passive:true});
+    v.innerHTML=`<div class="crate" id="crate" tabindex="0" aria-label="Plak kasası"><i class="pad"></i>${a.map(r=>{const [b,c]=spineColors(r);const sp=`<span>${esc(r.artist)}  ·  ${esc(r.title)}</span>`;return `<button class="sl" type="button" data-id="${esc(r.id)}" aria-label="${esc(r.artist+', '+r.title)}" style="--spb:${esc(b)};--spc:${esc(c)}"><div class="box">${cover(r,'','f')}<div class="bk"></div><div class="sp l">${sp}</div><div class="sp r">${sp}</div><div class="ed t"></div><div class="ed b"></div></div></button>`}).join('')}<i class="pad"></i><div class="floor"></div></div><div class="cap" id="cap"></div>`;
+    lastOn=null;
+    {const c=$('#crate');let st,touching=false;
+     const snap=()=>{clearTimeout(st);st=setTimeout(()=>{if(touching)return;const on=c.querySelector('.sl.on');if(on&&Math.abs(on.offsetLeft+on.offsetWidth/2-c.clientWidth/2-c.scrollLeft)>1)centerOn(on,true)},130)};
+     c.addEventListener('scroll',()=>{requestAnimationFrame(tilt);snap()},{passive:true});
+     c.addEventListener('touchstart',()=>{touching=true;clearTimeout(st)},{passive:true});
+     c.addEventListener('touchend',()=>{touching=false;snap()},{passive:true});}
     requestAnimationFrame(tilt);
-  }else if(state.view==='shelf'){
-    v.innerHTML=`<div class="shelf">${a.map(r=>`<button class="spn" type="button" data-id="${esc(r.id)}" style="background-color:${esc(tone(r))};height:${250+hash(r.id)%50}px;width:${24+hash(r.title||'')%10}px"><span>${esc(r.artist)} — ${esc(r.title)}</span><small>${esc(r.year||'')}</small></button>`).join('')}</div><div class="plank"></div>`;
   }else{
+    foot.textContent=`${a.length} plak`;
     v.innerHTML=`<div class="grid">${a.map(r=>`<button class="gi" type="button" data-id="${esc(r.id)}">${cover(r)}<b>${esc(r.title)}</b><span>${esc(r.artist)}</span></button>`).join('')}</div>`;
   }
 }
@@ -84,62 +93,72 @@ let lastOn=null;
 function tilt(){
   const c=$('#crate');if(!c)return;
   const mid=c.scrollLeft+c.clientWidth/2;let best=null,bd=1e9;
-  for(const s of c.children){
-    const gap=s.offsetWidth*.28,d=(s.offsetLeft+s.offsetWidth/2-mid)/gap,ad=Math.abs(d);
-    const k=Math.min(1,ad),rot=-Math.sign(d)*k*62;
-    s.style.transform=`translateX(${Math.sign(d)*k*s.offsetWidth*.34}px) rotateY(${rot}deg) translateZ(${30-k*90-Math.min(ad,6)*8}px)`;
+  const items=c.querySelectorAll('.sl');
+  for(const s of items){
+    const w=s.offsetWidth,gap=w*.16,d=(s.offsetLeft+w/2-mid)/gap,ad=Math.abs(d);
+    const k=Math.min(1,ad),sg=Math.sign(d);
+    s.style.transform=`translateX(${sg*k*w*.5}px) translateZ(${20-k*110-Math.min(ad,10)*4}px) rotateY(${-sg*k*78}deg)`;
     s.style.zIndex=1000-Math.round(ad*2);
     if(ad<bd){bd=ad;best=s}
   }
-  for(const s of c.children)s.classList.toggle('on',s===best);
+  items.forEach(s=>s.classList.toggle('on',s===best));
   if(best&&best!==lastOn){if(lastOn)buzz();lastOn=best;
-    const r=state.recs.find(x=>x.id===best.dataset.id),n=$('#now');
-    if(r&&n){const all=[...c.children],i=all.indexOf(best),N=all.length;
-      const lo=Math.max(0,Math.min(i-3,N-7)),hi=Math.min(N,lo+7);
-      n.innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><div class="tagrow">${[r.year,r.genre].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join('')}</div>${N>1?`<div class="dots">${Array.from({length:hi-lo},(_,k)=>`<i class="${lo+k===i?'on':''}"></i>`).join('')}</div>`:''}`}
+    const r=state.recs.find(x=>x.id===best.dataset.id);
+    if(r){$('#cap').innerHTML=`<b>${esc(r.title)}</b><span>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</span>`;
+      const all=[...items];$('#foot').textContent=`${all.indexOf(best)+1} / ${all.length}`}
   }
 }
-function step(n){const c=$('#crate');if(!c)return;const on=c.querySelector('.on');const t=on&&(n>0?on.nextElementSibling:on.previousElementSibling);t&&t.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}
+function centerOn(s,smooth){const c=s&&s.parentElement;if(!c)return;c.scrollTo({left:s.offsetLeft+s.offsetWidth/2-c.clientWidth/2,behavior:smooth?'smooth':'auto'})}
+function step(n){const c=$('#crate');if(!c)return;const on=c.querySelector('.sl.on');const t=on&&(n>0?on.nextElementSibling:on.previousElementSibling);t&&t.classList&&t.classList.contains('sl')&&centerOn(t,true)}
+
+/* theme */
+function isDark(){const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function setTheme(t){
+  document.documentElement.dataset.theme=t;try{localStorage.setItem('plak-theme',t)}catch{}
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.setAttribute('content',t==='dark'?'#121110':'#efece7');m.removeAttribute('media')});
+  chrome();
+}
 
 /* ---------- detail ---------- */
-const rowsHtml=rows=>`<div class="list">${rows.map(([k,v])=>`<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`;
+const kv=rows=>`<div class="kv">${rows.map(([k,v])=>`<div class="r"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`;
 function openDet(id){
   const r=state.recs.find(x=>x.id===id);if(!r)return;
-  const ed=[['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Yıl',r.year],['Tür',r.genre],['Barkod',r.barcode]].filter(x=>x[1]);
-  const mine=[['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from],['Eklendi',r.added?new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'']].filter(x=>x[1]);
+  const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
+  const ed=[['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Ülke',r.country],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
   const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2]]:['',t]});
   const d=$('#det');
-  d.innerHTML=`<div class="nav"><button class="l" type="button" data-act="close">Kapat</button><h3></h3><button class="r" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button></div>
-  <div class="scroll">
-   <div class="hero"><div class="art" style="--lab:${esc(tone(r))}"><div class="disc"></div>${cover(r)}</div></div>
-   <div class="ttl"><h2>${esc(r.title)}</h2><p>${esc(r.artist)}</p><div class="tagrow">${[r.year,r.genre,r.format].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join('')}</div></div>
-   <div class="segc" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="a">Baskı</button><button type="button" role="tab" aria-selected="false" data-tab="b">Parçalar</button><button type="button" role="tab" aria-selected="false" data-tab="c">Benim kopyam</button></div>
-   <div data-pane="a"><div class="grp">${ed.length?rowsHtml(ed):'<div class="list"><div class="row txt" style="color:var(--mute)">Baskı bilgisi yok. Düzenle\'ye dokunup ekleyebilirsin.</div></div>'}</div></div>
-   <div data-pane="b" hidden><div class="grp"><div class="list">${tr.length?tr.map(([n,t])=>`<div class="row trk"><span class="n">${esc(n)}</span><span>${esc(t)}</span></div>`).join(''):'<div class="row txt" style="color:var(--mute)">Parça listesi eklenmemiş.</div>'}</div></div></div>
-   <div data-pane="c" hidden>${mine.length?`<div class="grp"><h4>Kondisyon ve alış</h4>${rowsHtml(mine)}</div>`:''}${r.notes?`<div class="grp"><h4>Notlar</h4><div class="list"><div class="row txt">${esc(r.notes)}</div></div></div>`:''}${!mine.length&&!r.notes?'<div class="grp"><div class="list"><div class="row txt" style="color:var(--mute)">Henüz not yok.</div></div></div>':''}</div>
-   <div class="grp" style="margin-top:34px"><div class="list"><button class="row dang" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button></div></div>
-  </div>`;
+  d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button></div>
+  <div class="scroll"><div class="dt">
+   <div class="hero"><div class="dart" style="--lab:${esc(spineColors(r)[0])}"><div class="disc"></div>${cover(r)}</div></div>
+   <div class="info">
+    <div class="ttl"><h2>${esc(r.title)}</h2><p>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</p></div>
+    <div class="pills" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="a">Albüm</button><button type="button" role="tab" aria-selected="false" data-tab="b">Baskı</button><button type="button" role="tab" aria-selected="false" data-tab="c">Notlar</button></div>
+    <div data-pane="a">${alb.length?kv(alb):''}${tr.length?`<div class="kv">${tr.map(([n,t])=>`<div class="r tr"><span class="n">${esc(n)}</span><span>${esc(t)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}</div>
+    <div data-pane="b" hidden>${ed.length?kv(ed):'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}</div>
+    <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
+    <button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>
+   </div></div></div>`;
   d.showModal();buzz();
 }
 $('#det').addEventListener('click',async e=>{
-  const d=$('#det');if(e.target===d)return sheetClose(d);
+  const d=$('#det');
   const t=e.target.closest('[data-tab]');
-  if(t){d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===t));d.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);return}
+  if(t){d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b===t));d.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t.dataset.tab);buzz();return}
   const b=e.target.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='close')sheetClose(d);
-  if(b.dataset.act==='edit'){d.close();setTimeout(()=>openForm(b.dataset.id),200)}
+  if(b.dataset.act==='edit'){d.close();openForm(b.dataset.id)}
   if(b.dataset.act==='del'){
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Silmek için tekrar dokun';return}
     const id=b.dataset.id;await delRec(id);await delCover(id).catch(()=>{});
     if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}
-    state.recs=state.recs.filter(x=>x.id!==id);d.close();render();toast('Silindi');
+    state.recs=state.recs.filter(x=>x.id!==id);sheetClose(d);render();toast('Silindi');
   }
 });
 
 /* ---------- add / edit form ---------- */
 let draft=null;
 const GROUPS=[
-  ['Plak',[['artist','Sanatçı','Gerekli'],['title','Albüm','Gerekli'],['year','Yıl',''],['genre','Tür','']]],
+  ['Albüm',[['artist','Sanatçı','Gerekli'],['title','Albüm','Gerekli'],['year','Yıl',''],['genre','Tür','']]],
   ['Baskı',[['label','Plak şirketi',''],['catno','Katalog no',''],['format','Format',''],['country','Ülke','']]],
   ['Benim kopyam',[['cond','Plak kondisyonu','sel'],['sleeve','Kapak kondisyonu','sel'],['price','Alış fiyatı (₺)',''],['from','Nereden','']]]
 ];
@@ -149,16 +168,16 @@ function openForm(id){
   draft=r?{...r}:{id:newId(),format:'LP'};
   const f=$('#frm');
   f.innerHTML=`<form id="ff" novalidate style="display:contents">
-  <div class="nav"><button class="l" type="button" data-act="close">Vazgeç</button><h3>${r?'Düzenle':'Yeni plak'}</h3><button class="r" type="submit">Kaydet</button></div>
+  <div class="nav"><button class="tx" type="button" data-act="close">Vazgeç</button><span class="t">${r?'Düzenle':'Yeni plak'}</span><button class="tx b" type="submit">Kaydet</button></div>
   <div class="scroll">
-   ${r?'':`<label class="camcard"><span class="ic">${I.cam}</span><span><b>Fotoğrafını çek</b><small>Arka kapaktaki barkodu çek, bilgiler kendiliğinden gelsin. Barkod yoksa ön kapağı çek.</small></span><input type="file" id="snap" accept="image/*" capture="environment" hidden></label>`}
+   ${r?'':`<label class="cam"><span class="ci">${I.cam}</span><span><b>Fotoğrafını çek</b><small>Arka kapaktaki barkod en iyisi. Barkod yoksa ön kapağı çek.</small></span><input type="file" id="snap" accept="image/*" capture="environment" hidden></label>`}
    <p class="msg" id="mqMsg"></p>
-   <div class="srch"><label class="sbar">${I.mag}<input id="mq" type="search" enterkeyhint="search" placeholder="Ya da ara: sanatçı, albüm, barkod" aria-label="Plak ara" autocomplete="off"></label></div>
-   <div class="res list" id="res"></div>
-   <div class="grp"><div class="list"><div class="covrow"><div id="pv">${cover(draft)}</div><label>Kapak fotoğrafı seç<input type="file" id="img" accept="image/*" hidden></label></div></div></div>
-   ${GROUPS.map(([h,fs])=>`<div class="grp"><h4>${h}</h4><div class="list">${fs.map(([k,l,ph])=>`<div class="row in"><label for="f-${k}">${l}</label>${ph==='sel'?`<select id="f-${k}" name="${k}">${COND.map(c=>`<option value="${c}"${(draft[k]||'')===c?' selected':''}>${c||'Seç'}</option>`).join('')}</select>`:`<input id="f-${k}" name="${k}" value="${esc(draft[k]||'')}" placeholder="${ph}" ${k==='year'||k==='price'?'inputmode="numeric"':''} autocomplete="off">`}</div>`).join('')}</div></div>`).join('')}
-   <div class="grp"><h4>Parça listesi</h4><div class="list"><div class="row ta"><textarea name="tracks" rows="5" placeholder="Her satıra bir parça">${esc(draft.tracks||'')}</textarea></div></div></div>
-   <div class="grp"><h4>Notlar</h4><div class="list"><div class="row ta"><textarea name="notes" rows="3" placeholder="Nereden geldi, nasıl çalıyor…">${esc(draft.notes||'')}</textarea></div></div></div>
+   <div class="fsr"><label>${I.mag}<input id="mq" type="search" enterkeyhint="search" placeholder="Ya da ara: sanatçı, albüm, barkod" aria-label="Plak ara" autocomplete="off"></label></div>
+   <div class="res" id="res"></div>
+   <div class="fcov"><div id="pv">${cover(draft)}</div><label>Kapak fotoğrafı seç<input type="file" id="img" accept="image/*" hidden></label></div>
+   ${GROUPS.map(([h,fs])=>`<div class="fg"><h4>${h}</h4>${fs.map(([k,l,ph])=>`<div class="fr"><label for="f-${k}">${l}</label>${ph==='sel'?`<select id="f-${k}" name="${k}">${COND.map(c=>`<option value="${c}"${(draft[k]||'')===c?' selected':''}>${c||'—'}</option>`).join('')}</select>`:`<input id="f-${k}" name="${k}" value="${esc(draft[k]||'')}" placeholder="${ph}" ${k==='year'||k==='price'?'inputmode="numeric"':''} autocomplete="off">`}</div>`).join('')}</div>`).join('')}
+   <div class="fg"><h4>Parçalar</h4><textarea name="tracks" rows="5" placeholder="Her satıra bir parça">${esc(draft.tracks||'')}</textarea></div>
+   <div class="fg"><h4>Notlar</h4><textarea name="notes" rows="3" placeholder="Nereden geldi, nasıl çalıyor…">${esc(draft.notes||'')}</textarea></div>
   </div></form>`;
   f.showModal();
 }
@@ -371,26 +390,28 @@ $('#csv').addEventListener('change',async e=>{
 
 /* ---------- events ---------- */
 const pop=$('#pop'),menuBtn=$('#menuBtn');
+const closePop=()=>{pop.hidden=true;menuBtn.setAttribute('aria-expanded','false')};
 function act(a){
-  pop.hidden=true;menuBtn.setAttribute('aria-expanded','false');
+  closePop();
   if(a==='add')openForm();else if(a==='imp')$('#csv').click();else if(a==='backup')backup();else if(a==='restore')$('#bak').click();
 }
 menuBtn.onclick=e=>{e.stopPropagation();pop.hidden=!pop.hidden;menuBtn.setAttribute('aria-expanded',String(!pop.hidden))};
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
+  const so=e.target.closest('[data-sort]');if(so){state.sort=so.dataset.sort;closePop();render();return}
   const a=e.target.closest('[data-act]');if(a){act(a.dataset.act);return}
-  if(!e.target.closest('.pop')){pop.hidden=true;menuBtn.setAttribute('aria-expanded','false')}
+  if(!e.target.closest('.pop'))closePop();
   const b=e.target.closest('#view [data-id]');
-  if(b){if(b.classList.contains('sl')&&!b.classList.contains('on')){b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});return}openDet(b.dataset.id);return}
-  if(e.target.id==='prev')step(-1);if(e.target.id==='next')step(1);
+  if(b){if(b.classList.contains('sl')&&!b.classList.contains('on')){centerOn(b,true);return}openDet(b.dataset.id);return}
 });
 document.addEventListener('keydown',e=>{if(state.view!=='crate'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
 $('#addBtn').onclick=()=>openForm();
+$('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
+$('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
-$('#chips').addEventListener('click',e=>{const g=e.target.closest('[data-genre]');if(g){state.genre=g.dataset.genre;render()}});
-$('#chips').addEventListener('change',e=>{if(e.target.id==='sort'){state.sort=e.target.value;render()}});
-document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{if(state.view===b.dataset.v)return;state.view=b.dataset.v;buzz();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap');try{localStorage.setItem('plak-view',state.view)}catch{}render()});
-let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const on=document.querySelector('.sl.on');on&&on.scrollIntoView({inline:'center',block:'nearest'});requestAnimationFrame(tilt)},120)});
+$('#viewBtn').onclick=()=>{state.view=state.view==='crate'?'grid':'crate';try{localStorage.setItem('plak-view',state.view)}catch{}buzz();render();const v=$('#view');v.classList.remove('swap');void v.offsetWidth;v.classList.add('swap')};
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{centerOn(document.querySelector('.sl.on'));requestAnimationFrame(tilt)},120)});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',chrome);
 
 /* ---------- swipe down to close sheets ---------- */
 function sheetClose(d){
