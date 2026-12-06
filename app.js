@@ -686,17 +686,18 @@ async function pushRec(rec){
     const b=await getCover(rec.id).catch(()=>null);
     if(b){const p=`${cloud.user.id}/${rec.id}.jpg`;const {error}=await cloud.sb.storage.from('covers').upload(p,b,{upsert:true,contentType:'image/jpeg'});if(!error){cover_path=p;rec.coverPath=p;await putRec(rec)}}
   }
-  await cloud.sb.from('records').upsert({user_id:cloud.user.id,id:rec.id,data:clean(rec),cover_path,updated_at:new Date(rec.updated||rec.added||Date.now()).toISOString()});
+  await cloud.sb.from('records').upsert({user_id:cloud.user.id,id:rec.id,data:{...clean(rec),price:rec.price??null,from:rec.from??null,notes:rec.notes??null},cover_path,updated_at:new Date(rec.updated||rec.added||Date.now()).toISOString()});
 }
 async function pushAll(){for(const r of state.recs){try{await pushRec(r)}catch{}}}
 async function delRemote(id){if(!cloud.user)return;try{await cloud.sb.from('records').delete().eq('user_id',cloud.user.id).eq('id',id);await cloud.sb.storage.from('covers').remove([`${cloud.user.id}/${id}.jpg`])}catch{}}
 async function pullOwn(){
   const {data,error}=await cloud.sb.from('records').select('*').eq('user_id',cloud.user.id);if(error)return;
+  const pv=new Map();try{const q=await cloud.sb.from('records_private').select('id,data').eq('user_id',cloud.user.id);(q.data||[]).forEach(x=>pv.set(x.id,x.data||{}))}catch{}
   const mine=new Map(state.recs.map(r=>[r.id,r]));let n=0;
   for(const row of data){
     const l=mine.get(row.id),rt=Date.parse(row.updated_at)||0;
     if(l&&(l.updated||l.added||0)>=rt)continue;
-    const r={...row.data,id:row.id,coverPath:row.cover_path||undefined,hasCover:l?l.hasCover:false};
+    const r={...row.data,...(pv.get(row.id)||{}),id:row.id,coverPath:row.cover_path||undefined,hasCover:l?l.hasCover:false};
     if(row.cover_path&&!r.hasCover)r.coverUrl=pub(row.cover_path);
     await putRec(r);n++;
   }
@@ -1343,7 +1344,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=93,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=94,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back

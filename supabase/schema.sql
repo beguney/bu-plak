@@ -28,38 +28,57 @@ create table if not exists public.friends (
   check (follower <> followee)
 );
 
+-- Sadece gerçek hesaplar (kapak tanıma için açılan misafir oturumları değil)
+create or replace function public.is_member() returns boolean
+language sql stable set search_path = '' as $$
+  select auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean, false);
+$$;
+grant execute on function public.is_member() to authenticated, anon;
+
+-- Özel bilgiler (alış fiyatı, nereden, notlar): yalnızca sahibi görür
+create table if not exists public.records_private (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null,
+  data jsonb not null default '{}'::jsonb,
+  primary key (user_id, id)
+);
+alter table public.records_private enable row level security;
+drop policy if exists "private own" on public.records_private;
+create policy "private own" on public.records_private for all to authenticated
+  using (user_id = auth.uid() and public.is_member()) with check (user_id = auth.uid() and public.is_member());
+
 alter table public.profiles enable row level security;
 alter table public.records  enable row level security;
 alter table public.friends  enable row level security;
 
 -- Giriş yapmış herkes profilleri ve rafları görebilir; herkes sadece kendisininkini değiştirir.
 drop policy if exists "profiles read" on public.profiles;
-create policy "profiles read" on public.profiles for select to authenticated using (true);
+create policy "profiles read" on public.profiles for select to authenticated using (public.is_member());
 drop policy if exists "profiles write own" on public.profiles;
-create policy "profiles write own" on public.profiles for all to authenticated using (id = auth.uid()) with check (id = auth.uid());
+create policy "profiles write own" on public.profiles for all to authenticated using (id = auth.uid() and public.is_member()) with check (id = auth.uid() and public.is_member());
 
 drop policy if exists "records read" on public.records;
-create policy "records read" on public.records for select to authenticated using (true);
+create policy "records read" on public.records for select to authenticated using (public.is_member());
 drop policy if exists "records write own" on public.records;
-create policy "records write own" on public.records for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "records write own" on public.records for all to authenticated using (user_id = auth.uid() and public.is_member()) with check (user_id = auth.uid() and public.is_member());
 
 drop policy if exists "friends read own" on public.friends;
-create policy "friends read own" on public.friends for select to authenticated using (follower = auth.uid() or followee = auth.uid());
+create policy "friends read own" on public.friends for select to authenticated using ((follower = auth.uid() or followee = auth.uid()) and public.is_member());
 drop policy if exists "friends write own" on public.friends;
-create policy "friends write own" on public.friends for all to authenticated using (follower = auth.uid()) with check (follower = auth.uid());
+create policy "friends write own" on public.friends for all to authenticated using (follower = auth.uid() and public.is_member()) with check (follower = auth.uid() and public.is_member());
 
 -- Kapak fotoğrafları: herkes görebilir, herkes sadece kendi klasörüne yükler
 insert into storage.buckets (id, name, public) values ('covers', 'covers', true)
 on conflict (id) do nothing;
 drop policy if exists "covers write own" on storage.objects;
 create policy "covers write own" on storage.objects for insert to authenticated
-  with check (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+  with check (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text and public.is_member());
 drop policy if exists "covers update own" on storage.objects;
 create policy "covers update own" on storage.objects for update to authenticated
-  using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text and public.is_member());
 drop policy if exists "covers delete own" on storage.objects;
 create policy "covers delete own" on storage.objects for delete to authenticated
-  using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text and public.is_member());
 
 -- Kullanıcının kendi hesabını silebilmesi (uygulamadaki "Hesabımı sil")
 create or replace function public.delete_me() returns void
@@ -71,4 +90,33 @@ grant execute on function public.delete_me() to authenticated;
 
 -- Tablolara erişim izni (yeni Supabase projelerinde tablolar otomatik açılmıyor olabilir)
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on public.profiles, public.records, public.friends to authenticated;
+grant select, insert, update, delete on public.profiles, public.records, public.friends, public.records_private to authenticated;
+
+-- Plak kaydedilirken özel alanlar herkese açık satırdan ayrılıp sahibine özel tabloya gider
+create or replace function public.records_split() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.data ?| array['price','from','notes'] then
+    insert into public.records_private (user_id, id, data)
+    values (new.user_id, new.id, jsonb_strip_nulls(jsonb_build_object('price', new.data->'price', 'from', new.data->'from', 'notes', new.data->'notes')))
+    on conflict (user_id, id) do update set data = excluded.data;
+    new.data := new.data - 'price' - 'from' - 'notes';
+  end if;
+  return new;
+end $$;
+drop trigger if exists records_split on public.records;
+create trigger records_split before insert or update on public.records
+  for each row execute function public.records_split();
+
+create or replace function public.records_unprivate() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  delete from public.records_private where user_id = old.user_id and id = old.id;
+  return old;
+end $$;
+drop trigger if exists records_unprivate on public.records;
+create trigger records_unprivate after delete on public.records
+  for each row execute function public.records_unprivate();
+
+-- Daha önce kaydedilmiş plaklardaki özel alanları taşı
+update public.records set data = data where data ?| array['price','from','notes'];
