@@ -156,6 +156,7 @@ function openDet(id){
     ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>`}
    </div></div></div>`;
   d.showModal();buzz();
+  if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
 }
 $('#det').addEventListener('click',async e=>{
   const d=$('#det');
@@ -196,7 +197,7 @@ function openForm(id){
   f.innerHTML=`<form id="ff" novalidate style="display:contents">
   <div class="nav"><button class="tx" type="button" data-act="close">Vazgeç</button><span class="t">${r?'Düzenle':'Yeni plak'}</span>${r?'<button class="tx b" type="submit">Kaydet</button>':'<span style="width:60px"></span>'}</div>
   <div class="scroll">
-   ${r?'':`<label class="cam"><span class="ci">${I.cam}</span><span><b>Fotoğrafını çek</b><small>Arka kapaktaki barkod en iyisi. Barkod yoksa ön kapağı çek.</small></span><input type="file" id="snap" accept="image/*" capture="environment" hidden></label>`}
+   ${r?'':`<label class="cam" data-cam="1"><span class="ci">${I.cam}</span><span><b>Fotoğrafını çek</b><small>Arka kapaktaki barkod en iyisi. Barkod yoksa ön kapağı çek.</small></span><input type="file" id="snap" accept="image/*" capture="environment" hidden></label>`}
    <p class="msg" id="mqMsg"></p>
    <div class="fsr"><label>${I.mag}<input id="mq" type="search" enterkeyhint="search" placeholder="Ya da ara: sanatçı, albüm, barkod" aria-label="Plak ara" autocomplete="off"></label></div>
    <div class="res" id="res"></div>
@@ -228,9 +229,10 @@ async function setCover(blob){
 $('#frm').addEventListener('submit',async e=>{
   e.preventDefault();formVals();if(e.submitter&&e.submitter.closest('.fab'))draft.want=e.submitter.value;
   if(!draft.artist||!draft.title){toast('Sanatçı ve albüm adı gerekli');return}
-  draft.want=draft.want==='1'||draft.want===true;const {_blob,_preview,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
+  draft.want=draft.want==='1'||draft.want===true;const {_blob,_preview,_labelImg,_photo,_photoBack,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
   try{
     if(_blob){await putCover(rec.id,_blob);rec.hasCover=true;if(urls.has(rec.id))URL.revokeObjectURL(urls.get(rec.id));urls.set(rec.id,_preview)}
+    if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
     if(state.list!==(rec.want?'want':'raf')){state.list=rec.want?'want':'raf';try{localStorage.setItem('plak-list',state.list)}catch{}}sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
@@ -339,12 +341,12 @@ function cleanWords(t){
   const stop=new Set(['THE','AND','STEREO','MONO','RECORDS','RECORD','VINYL','SIDE','LP','RPM','WITH','FEAT','PRESENTS']);
   return [...new Set(t.replace(/[^\p{L}\p{N}' ]+/gu,' ').split(/\s+/).filter(w=>w.length>=3&&/\p{L}/u.test(w)&&!stop.has(w.toUpperCase())))].slice(0,10);
 }
-async function photoFind(file){
+async function photoFind(file,opt={}){
   const msg=$('#mqMsg'),res=$('#res');res.innerHTML='';
   let small;try{small=await shrink(file,1600)}catch(e){msg.textContent=e.message;return}
-  draft._photo=await shrink(small,1000).catch(()=>small);draft._photoBack=false;
-  $('#pv').innerHTML=cover(draft,URL.createObjectURL(small));
-  if(!navigator.onLine){msg.textContent='Fotoğrafla bulmak için internet gerekiyor. Fotoğrafı kapak olarak koydum.';await setCover(draft._photo);return}
+  draft._photo=await shrink(small,1000).catch(()=>small);draft._photoBack=!!opt.noCover;
+  if(!opt.noCover)$('#pv').innerHTML=cover(draft,URL.createObjectURL(small));
+  if(!navigator.onLine){msg.textContent='Fotoğrafla bulmak için internet gerekiyor. Fotoğrafı kapak olarak koydum.';if(!opt.noCover)await setCover(draft._photo);return}
   try{
     msg.textContent='Barkod aranıyor…';
     const code=await readBarcode(small).catch(()=>'');
@@ -642,6 +644,52 @@ for(const d of document.querySelectorAll('dialog.sheet')){
 }
 
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b||b.dataset.list===state.list)return;state.list=b.dataset.list;try{localStorage.setItem('plak-list',state.list)}catch{}buzz();render()});
+/* ---------- in-app camera ---------- */
+const cam={stream:null,timer:0,mode:'cover',busy:false};
+function camSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
+async function openCam(){
+  let d=$('#camd');if(!d){d=document.createElement('dialog');d.id='camd';d.className='camd';document.body.appendChild(d)}
+  d.innerHTML=`<video playsinline muted autoplay></video><div class="cshade"></div>
+   <div class="cframe ${cam.mode}"><i></i><i></i><i></i><i></i></div>
+   <div class="ctop"><button type="button" class="cbtn" data-c="close" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="chint" id="chint"></span><span style="width:44px"></span></div>
+   <div class="cbot"><div class="cmodes">${[['cover','Kapak'],['barcode','Barkod'],['label','Etiket']].map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${cam.mode===k}">${l}</button>`).join('')}</div>
+   <div class="crow"><button type="button" class="cbtn lib" data-c="lib" aria-label="Fotoğraflardan seç"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L16 12l4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg></button><button type="button" class="shut" data-c="shot" aria-label="Çek"><i></i></button><span style="width:52px"></span></div></div>`;
+  d.showModal();camHint();
+  try{
+    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
+    const v=d.querySelector('video');v.srcObject=cam.stream;await v.play().catch(()=>{});
+    camLive();
+  }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');$('#snap')&&$('#snap').click()}
+}
+function camHint(){const h=$('#chint');if(h)h.textContent=cam.mode==='barcode'?'Barkodu çerçeveye getir':cam.mode==='label'?'Plağın ortasındaki etiketi çek':'Ön kapağı çerçeveye sığdır'}
+function grab(max){const v=$('#camd video');if(!v||!v.videoWidth)return null;const s=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight));const c=document.createElement('canvas');c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c}
+function camLive(){
+  clearInterval(cam.timer);
+  cam.timer=setInterval(async()=>{
+    if(cam.busy||!cam.stream||cam.mode==='label')return;const c=grab(960);if(!c)return;cam.busy=true;
+    try{await loadScript('vendor/zxing-reader.js');const Z=window.ZXingWASM;Z.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('vendor/'+p,location.href).href:pre+p},fireImmediately:true});
+      const r=await Z.readBarcodes(c.getContext('2d').getImageData(0,0,c.width,c.height),{tryHarder:false,maxNumberOfSymbols:1,formats:['EAN13','EAN8','UPCA','UPCE']});
+      const code=r.map(x=>String(x.text||'').replace(/\D/g,'')).find(t=>t.length>=8&&t.length<=14);
+      if(code){$('#camd .cframe').classList.add('hit');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));setTimeout(()=>{closeCam();photoFind(new File([blob],'barcode.jpg',{type:'image/jpeg'}))},250)}
+    }catch{}finally{cam.busy=false}
+  },450);
+}
+function closeCam(){clearInterval(cam.timer);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}const d=$('#camd');if(d&&d.open)d.close()}
+document.addEventListener('click',async e=>{
+  const d=$('#camd');
+  const opener=e.target.closest('[data-cam]');
+  if(opener&&camSupported()){e.preventDefault();e.stopPropagation();buzz();openCam();return}
+  if(!d||!d.open||!d.contains(e.target))return;
+  const m=e.target.closest('[data-m]');if(m){cam.mode=m.dataset.m;d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b===m));d.querySelector('.cframe').className='cframe '+cam.mode;camHint();buzz();return}
+  const b=e.target.closest('[data-c]');if(!b)return;
+  if(b.dataset.c==='close'){closeCam();return}
+  if(b.dataset.c==='lib'){closeCam();$('#snap')&&$('#snap').click();return}
+  if(b.dataset.c==='shot'){const c=grab(2000);if(!c)return;d.classList.add('flash');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));const mode=cam.mode;closeCam();
+    const f=new File([blob],'foto.jpg',{type:'image/jpeg'});
+    if(mode==='label'){draft._labelImg=await shrink(f,700).catch(()=>null);toast('Etiket fotoğrafı eklendi');return photoFind(f,{noCover:true})}
+    return photoFind(f)}
+},true);
+document.addEventListener('cancel',e=>{if(e.target.id==='camd'){closeCam()}},true);
 /* ---------- home sections ---------- */
 const SECS=[['spin','Bugün ne çalsam'],['recent','Son eklenenler'],['artists','Sanatçılar'],['genres','Türler'],['folders','Klasörler'],['want','İstiyorum']];
 function secPrefs(){let p=[];try{p=JSON.parse(localStorage.getItem('plak-sections')||'[]')}catch{}const ids=SECS.map(x=>x[0]);p=p.filter(x=>ids.includes(x.id));ids.forEach(id=>{if(!p.find(x=>x.id===id))p.push({id,on:true})});return p}
