@@ -748,7 +748,7 @@ function tabOpen(d){
   if(d.open){navPaint();return}
   if(overWelcome){d.classList.remove('tab');d.showModal();return}
   for(const o of document.querySelectorAll('dialog.sheet.tab[open]'))if(o!==d){o.close();o.classList.remove('tab')}
-  d.classList.add('tab');d.show();navPaint();
+  d.classList.add('tab');d.show();const ae=document.activeElement;if(ae&&d.contains(ae)&&ae.matches('input,textarea,select'))ae.blur();navPaint();
 }
 function tabsClose(){for(const o of document.querySelectorAll('dialog.sheet.tab[open]')){o.close()}navPaint()}
 function sheetClose(d){
