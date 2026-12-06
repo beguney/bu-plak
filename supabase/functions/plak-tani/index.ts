@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
   // only signed-in BuPlak users
   const auth = req.headers.get("Authorization") || "";
-  const url = Deno.env.get("SUPABASE_URL"), anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const url = Deno.env.get("SUPABASE_URL"), anon = req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY");
   if (!auth.startsWith("Bearer ") || !url || !anon) return json({ error: "auth" }, 401);
   const u = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: auth, apikey: anon } });
   if (!u.ok) return json({ error: "auth" }, 401);

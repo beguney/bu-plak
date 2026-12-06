@@ -350,13 +350,17 @@ function cleanWords(t){
 }
 /* cover / label recognition through the plak-tani function (Gemini). Silent fallback to OCR when unavailable. */
 async function aiFind(img,mode){
-  if(!cloud.sb||!cloud.user)return null;
+  if(!cloud.sb)return{err:'Kapaktan tanıma için hesap gerekiyor.'};
+  if(!cloud.user)return{err:'Kapaktan tanıma için giriş yapman gerekiyor (Profil → Hesap aç / Giriş yap).'};
   try{
     const b=await shrink(img,1024);const data=await b64(b);
-    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:{image:data,mode}}),new Promise(res=>setTimeout(()=>res({error:'timeout'}),20000))]);
-    if(r.error||!r.data||r.data.error)return null;
+    const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:{image:data,mode}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),25000))]);
+    if(r.error){const st=r.error.context&&r.error.context.status;let code='';try{code=(await r.error.context.json()).error||''}catch{}
+      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı (fonksiyon ayarında Verify JWT kapalı olmalı)':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='limit'||st===429?'günlük ücretsiz sınır doldu':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
+      return{err:'Tanıma servisi çalışmadı: '+why+'.'}}
+    if(!r.data||r.data.error)return{err:'Tanıma servisi çalışmadı: '+((r.data&&r.data.error)||'boş yanıt')+'.'};
     return r.data;
-  }catch{return null}
+  }catch(e){return{err:'Tanıma servisine ulaşılamadı.'}}
 }
 async function byFields(o){
   const q=(k,v)=>v?`${k}:"${luq(v)}"`:'';const v='format:*vinyl*';
@@ -382,10 +386,13 @@ async function photoFind(file,opt={}){
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       msg.textContent=`Barkod okundu (${code}) ama kayıtlı baskı bulunamadı. Ön kapağı çekip tekrar dene ya da elle doldur.`;$('#mq').value=code;return;
     }
-    if(cloud.user){
+    let aiErr='';
+    {
       msg.textContent=opt.noCover?'Etiket tanınıyor…':'Kapak tanınıyor…';
       const ai=await aiFind(small,opt.noCover?'label':'cover');
-      if(ai&&(ai.title||ai.catno||ai.barcode)){
+      if(ai&&ai.err)aiErr=ai.err;
+      else if(ai&&!(ai.title||ai.catno||ai.barcode))aiErr='Kapak tanınamadı.';
+      if(ai&&!ai.err&&(ai.title||ai.catno||ai.barcode)){
         let list=ai.barcode?await byBarcode(ai.barcode).catch(()=>[]):[];
         if(!list.length)list=await byFields(ai);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
@@ -394,10 +401,10 @@ async function photoFind(file,opt={}){
         msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı bulunamadı. Bilgileri forma yazdım.`;return;
       }
     }
-    msg.textContent='Barkod yok, kapaktaki yazı okunuyor…';
-    const text=await readText(small,p=>{msg.textContent=`Kapaktaki yazı okunuyor… %${p}`});
+    msg.textContent=(aiErr?aiErr+' ':'')+'Kapaktaki yazı okunuyor…';
+    const text=await readText(small,p=>{msg.textContent=(aiErr?aiErr+' ':'')+`Kapaktaki yazı okunuyor… %${p}`});
     const words=cleanWords(text);
-    if(!words.length){msg.textContent='Kapakta okunabilir yazı bulunamadı. Arka kapaktaki barkodu çekmeyi dene ya da adını yaz.';return}
+    if(!words.length){msg.textContent=(aiErr?aiErr+' ':'')+'Kapakta okunabilir yazı da yok. Barkodu çek ya da adını yaz.';return}
     $('#mq').value=words.join(' ');
     msg.textContent='Okunan yazıyla aranıyor…';
     const list=await byText(words.join(' '));
@@ -546,7 +553,7 @@ function openAccount(mode){
     <div class="fg"><h4>Rafları</h4>${cloud.friends.length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaş eklemedin. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz.</p>'}</div>
     <button class="del" type="button" data-act="logout" style="color:var(--mute)">Çıkış yap</button><button class="del" type="button" data-act="wipe">Hesabımı ve verilerimi sil</button><p class="legal"><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik ve KVKK</a></p></div>`;
   }
-  if(!f.open)f.showModal();
+  tabOpen(f);
 }
 $('#acct').addEventListener('click',async e=>{
   const f=$('#acct');const b=e.target.closest('[data-act]');
@@ -648,10 +655,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(state.view!=='crate'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
 $('#addBtn').onclick=()=>{buzz();openForm();if(camSupported())setTimeout(openCam,60)};
-$('#homeBtn').onclick=()=>{buzz();if(state.friend){act('mine');return}state.list='raf';state.view='crate';const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
-$('#frBtn').onclick=()=>{buzz();act('acct')};
-$('#meBtn').onclick=()=>{buzz();act('me')};
-function navPaint(){const sr=$('#sr'),s=sr&&sr.classList.contains('on');const on=s?'search':state.friend?'friends':'home';document.querySelectorAll('#nav [data-n]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.n===on))}
+$('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='crate';const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
+$('#frBtn').onclick=()=>{buzz();if(document.querySelector('#acct.tab[open]'))return;act('acct')};
+for(const id of ['me','acct'])$('#'+id).addEventListener('close',()=>{$('#'+id).classList.remove('tab');navPaint()});
+$('#meBtn').onclick=()=>{buzz();if(document.querySelector('#me.tab[open]'))return;act('me')};
+function navPaint(){const tm=document.querySelector('#me.tab[open]'),ta=document.querySelector('#acct.tab[open]');const on=tm?'me':ta?'friends':state.friend?'friends':'home';document.querySelectorAll('#nav [data-n]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.n===on))}
 $('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
 $('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}navPaint()};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
@@ -660,6 +668,15 @@ let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',chrome);
 
 /* ---------- swipe down to close sheets ---------- */
+/* Profil and Arkadaşlar open as pages above the bottom bar, which stays usable */
+function tabOpen(d){
+  const w=$('#welcome');const overWelcome=w&&!w.hidden&&!w.classList.contains('gone');
+  if(d.open){navPaint();return}
+  if(overWelcome){d.classList.remove('tab');d.showModal();return}
+  for(const o of document.querySelectorAll('dialog.sheet.tab[open]'))if(o!==d){o.close();o.classList.remove('tab')}
+  d.classList.add('tab');d.show();navPaint();
+}
+function tabsClose(){for(const o of document.querySelectorAll('dialog.sheet.tab[open]')){o.close()}navPaint()}
 function sheetClose(d){
   d.classList.remove('drag');d.style.transform='translateY(100%)';
   setTimeout(()=>{d.close();d.style.transform=''},380);
@@ -695,7 +712,7 @@ async function openCam(){
    <div class="ctop"><button type="button" class="cbtn" data-c="close" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="chint" id="chint"></span><button type="button" class="cauto" data-c="auto" aria-pressed="${cam.auto}">Otomatik</button></div>
    <div class="cbot"><div class="cmodes">${[['cover','Kapak'],['barcode','Barkod'],['label','Etiket']].map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${cam.mode===k}">${l}</button>`).join('')}</div>
    <div class="crow"><button type="button" class="cbtn lib" data-c="lib" aria-label="Fotoğraflardan seç"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L16 12l4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg></button><button type="button" class="shut" data-c="shot" aria-label="Çek"><i></i></button><span style="width:52px"></span></div></div>`;
-  d.showModal();camHint();
+  d.classList.remove('flash');d.showModal();camHint();
   try{
     cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
     const v=d.querySelector('video');v.muted=true;v.setAttribute('playsinline','');v.srcObject=cam.stream;await v.play().catch(()=>{});
@@ -849,7 +866,7 @@ async function openMe(){
   <div class="pg">${ROW('privacy','Gizlilik ve KVKK')}${cloud.user?ROW('logout','Çıkış yap','',false):''}</div>
   <p class="ver">BuPlak</p>
   </div>`;
-  if(!d.open)d.showModal();
+  tabOpen(d);
 }
 $('#me').addEventListener('click',async e=>{
   const b=e.target.closest('[data-p]');if(!b)return;const d=$('#me'),p=b.dataset.p;buzz();
