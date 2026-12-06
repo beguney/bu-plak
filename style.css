@@ -13,6 +13,7 @@
   --pill:light-dark(#1a1918,#f1eee9);
   --pillink:light-dark(#f7f5f1,#121110);
   --red:#c8322a;
+  --icon:light-dark(#3d3a37,#d6d1ca);
   --shadow:light-dark(rgba(60,40,20,.38),rgba(0,0,0,.75));
   --ease:cubic-bezier(.32,.72,0,1);
 }
@@ -25,9 +26,9 @@ button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
 :focus-visible{outline:1.5px solid var(--ink);outline-offset:3px;border-radius:4px}
 svg{display:block}
-.ic{width:44px;height:44px;display:grid;place-items:center;color:var(--ink);opacity:.62;transition:opacity .2s,transform .2s var(--ease)}
-.ic:active{transform:scale(.86);opacity:1}
-.ic svg{width:21px;height:21px}
+.ic{width:44px;height:44px;display:grid;place-items:center;color:var(--icon)}
+.ic:active{color:var(--ink);background:var(--fill);border-radius:50%}
+.ic svg{width:22px;height:22px;shape-rendering:geometricPrecision}
 
 /* ---------- app frame ---------- */
 .app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
