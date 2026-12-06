@@ -327,6 +327,8 @@ async function byBarcode(code){
   let l=j.releases||[];
   if(!l.length&&code.length===12){const k=await mb('release?limit=25&query='+encodeURIComponent('barcode:0'+code));l=k.releases||[]}
   if(!l.length&&code.length===13&&code[0]==='0'){const k=await mb('release?limit=25&query='+encodeURIComponent('barcode:'+code.slice(1)));l=k.releases||[]}
+  // many label codes (Sony, Universal, Warner) use the barcode without its check digit as catalogue number
+  if(!l.length){const cn=code.replace(/^0+/,'').slice(0,-1);if(cn.length>=8){const k=await mb('release?limit=25&query='+encodeURIComponent(`catno:"${cn}" OR catno:"${cn.slice(1)}"`)).catch(()=>({}));l=k.releases||[]}}
   return l;
 }
 async function byText(q){
