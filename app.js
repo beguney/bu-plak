@@ -402,7 +402,7 @@ function initCloud(){
   cloud.sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true}});
   cloud.sb.auth.onAuthStateChange((ev,session)=>{
     const u=session&&session.user||null;const changed=(u&&u.id)!==(cloud.user&&cloud.user.id);
-    cloud.user=u;if(changed&&u)afterLogin();if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
+    cloud.user=u;if(u)hideWelcome();if(changed&&u)afterLogin();if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
   });
 }
 async function afterLogin(){
@@ -528,6 +528,16 @@ $('#acct').addEventListener('submit',async e=>{
   }catch(err){if(msg)msg.textContent=err.message||'Bir sorun oldu';btn&&(btn.disabled=false)}
 });
 
+/* ---------- welcome ---------- */
+const LOGO='<svg viewBox="0 0 40 30"><g fill="currentColor"><rect x="0" y="3" width="4" height="24" opacity=".55"/><rect x="6" y="3" width="4" height="24" opacity=".75"/></g><rect x="13" y="3" width="24" height="24" fill="currentColor"/><circle cx="25" cy="15" r="6" fill="var(--bg)"/><circle cx="25" cy="15" r="2" fill="#c8322a"/></svg>';
+function showWelcome(){
+  const w=$('#welcome');$('#wmark').innerHTML=LOGO;
+  $('#wbtn').innerHTML=cloudOn()?`<button class="pbtn" type="button" data-w="up">Hesap aç</button><button class="tbtn" type="button" data-w="in">Giriş yap</button><button class="tbtn m" type="button" data-w="skip">Hesapsız devam et</button>`:`<button class="pbtn" type="button" data-w="skip">Başla</button>`;
+  w.classList.remove('gone');requestAnimationFrame(()=>w.hidden=false);
+}
+function hideWelcome(){const w=$('#welcome');if(w.hidden)return;w.hidden=true;try{localStorage.setItem('plak-welcomed','1')}catch{}setTimeout(()=>w.classList.add('gone'),600)}
+$('#welcome').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;buzz();if(b.dataset.w==='skip')hideWelcome();else openAccount(b.dataset.w)});
+
 /* ---------- events ---------- */
 const pop=$('#pop'),menuBtn=$('#menuBtn');
 const closePop=()=>{pop.hidden=true;menuBtn.setAttribute('aria-expanded','false')};
@@ -588,6 +598,8 @@ render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   if(!standalone&&!state.recs.length&&/iPhone|iPad|Android/i.test(navigator.userAgent))$('#status').textContent='İpucu: Paylaş menüsünden "Ana Ekrana Ekle" ile uygulama gibi açabilirsin.';
+  let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
+  if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }
