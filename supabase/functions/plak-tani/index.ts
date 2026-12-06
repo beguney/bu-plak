@@ -25,6 +25,19 @@ Deno.serve(async (req) => {
   if (!auth.startsWith("Bearer ") || !url || !anon) return json({ error: "auth" }, 401);
   const u = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: auth, apikey: anon } });
   if (!u.ok) return json({ error: "auth" }, 401);
+  const who = await u.json().catch(() => ({}));
+
+  // daily limit per user (guests 15, accounts 40). Needs the plak_ai_usage table; skipped if it is missing.
+  const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (svc && who?.id) {
+    const max = who.is_anonymous ? 15 : 40;
+    const r = await fetch(`${url}/rest/v1/rpc/plak_ai_hit`, {
+      method: "POST",
+      headers: { apikey: svc, Authorization: `Bearer ${svc}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: who.id, max_per_day: max }),
+    });
+    if (r.ok && (await r.json()) === false) return json({ error: "daily" }, 429);
+  }
 
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "nokey" }, 500);

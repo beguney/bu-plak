@@ -236,13 +236,13 @@ async function setCover(blob){
 $('#frm').addEventListener('submit',async e=>{
   e.preventDefault();formVals();if(e.submitter&&e.submitter.closest('.fab'))draft.want=e.submitter.value;
   if(!draft.artist||!draft.title){toast('Sanatçı ve albüm adı gerekli');return}
-  draft.want=draft.want==='1'||draft.want===true;const {_blob,_preview,_labelImg,_photo,_photoBack,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
+  draft.want=draft.want==='1'||draft.want===true;const {_blob,_preview,_labelImg,_photo,_photoBack,_scan,...rec}=draft;rec.added=rec.added||Date.now();rec.updated=Date.now();if(_blob)delete rec.coverPath;
   try{
     if(_blob){await putCover(rec.id,_blob);rec.hasCover=true;if(urls.has(rec.id))URL.revokeObjectURL(urls.get(rec.id));urls.set(rec.id,_preview)}
     if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
-    sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
+    if(_scan)scanSet(_scan,{st:rec.want?'istek':'eklendi',rid:rec.id,title:rec.title,artist:rec.artist});sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
   }catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 });
 function shrink(file,max){return new Promise((res,rej)=>{const i=new Image();const u=URL.createObjectURL(file);i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Görsel işlenemedi')),'image/jpeg',.86)};i.onerror=()=>rej(new Error('Görsel açılamadı'));i.src=u})}
@@ -254,7 +254,11 @@ const CAA='https://coverartarchive.org/release/';
 let mbLast=0;
 async function mb(path){
   const wait=1100-(Date.now()-mbLast);if(wait>0)await new Promise(r=>setTimeout(r,wait));mbLast=Date.now();
-  const r=await fetch(MB+path+(path.includes('?')?'&':'?')+'fmt=json',{headers:{Accept:'application/json'}});
+  let r;for(let k=0;k<4;k++){
+    r=await fetch(MB+path+(path.includes('?')?'&':'?')+'fmt=json',{headers:{Accept:'application/json'}});
+    if(r.status!==503&&r.status!==429)break;
+    await new Promise(res=>setTimeout(res,1500*(k+1)));mbLast=Date.now();
+  }
   if(!r.ok)throw new Error(r.status===503?'Arama servisi meşgul, birkaç saniye sonra tekrar dene':'Arama başarısız ('+r.status+')');
   return r.json();
 }
@@ -342,7 +346,7 @@ async function readBarcode(blob){
 async function readText(blob,onp){
   await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js');
   const w=await Tesseract.createWorker(['eng','tur'],1,{logger:m=>{if(m.status==='recognizing text')onp(Math.round(m.progress*100))}});
-  try{const {data}=await w.recognize(blob);return data.text||''}finally{w.terminate()}
+  try{const {data}=await w.recognize(blob);const ws=(data.words||[]).filter(x=>x.confidence>=70).map(x=>x.text);return ws.length||!data.words?(data.words?ws.join(' '):data.text||''):''}finally{w.terminate()}
 }
 function cleanWords(t){
   const stop=new Set(['THE','AND','STEREO','MONO','RECORDS','RECORD','VINYL','SIDE','LP','RPM','WITH','FEAT','PRESENTS']);
@@ -350,13 +354,14 @@ function cleanWords(t){
 }
 /* cover / label recognition through the plak-tani function (Gemini). Silent fallback to OCR when unavailable. */
 async function aiFind(img,mode){
-  if(!cloud.sb)return{err:'Kapaktan tanıma için hesap gerekiyor.'};
-  if(!cloud.user)return{err:'Kapaktan tanıma için giriş yapman gerekiyor (Profil → Hesap aç / Giriş yap).'};
+  if(!cloud.sb)return{err:'Tanıma servisi ayarlı değil.'};
   try{
+    if(!cloud.user){const {data}=await cloud.sb.auth.getSession();
+      if(!(data&&data.session)){const {error}=await cloud.sb.auth.signInAnonymously();if(error)return{err:/disabled|not enabled/i.test(error.message)?'Hesapsız tanıma kapalı (Supabase\'de misafir girişi açılmalı).':'Tanıma servisine bağlanılamadı.'}}}
     const b=await shrink(img,1024);const data=await b64(b);
     const r=await Promise.race([cloud.sb.functions.invoke('plak-tani',{body:{image:data,mode}}),new Promise(res=>setTimeout(()=>res({error:{message:'timeout'}}),25000))]);
     if(r.error){const st=r.error.context&&r.error.context.status;let code='';try{code=(await r.error.context.json()).error||''}catch{}
-      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı (fonksiyon ayarında Verify JWT kapalı olmalı)':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='limit'||st===429?'günlük ücretsiz sınır doldu':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
+      const why=st===404?'tanıma servisi kurulu değil':st===401?'giriş doğrulanamadı':code==='nokey'?'GEMINI_API_KEY eklenmemiş':code==='daily'?'bugünlük tanıma hakkın doldu, yarın tekrar dene':code==='limit'||st===429?'günlük ücretsiz sınır doldu':r.error.message==='timeout'?'yanıt gelmedi':`hata ${st||''} ${code}`.trim();
       return{err:'Tanıma servisi çalışmadı: '+why+'.'}}
     if(!r.data||r.data.error)return{err:'Tanıma servisi çalışmadı: '+((r.data&&r.data.error)||'boş yanıt')+'.'};
     return r.data;
@@ -373,6 +378,11 @@ async function byFields(o){
 async function photoFind(file,opt={}){
   const msg=$('#mqMsg'),res=$('#res');res.innerHTML='';
   let small;try{small=await shrink(file,1600)}catch(e){msg.textContent=e.message;return}
+  const sid=await scanAdd(small,opt.noCover?'label':'cover');draft._scan=sid;
+  try{return await photoFind2(small,opt,msg,res)}finally{const got=!!(draft.title&&draft.artist);scanSet(sid,got?{st:'bulundu',title:draft.title,artist:draft.artist,cid:draft.id}:{st:$('#res')&&$('#res').children.length?'aday':'bulunamadı',q:($('#mq')&&$('#mq').value)||''})}
+}
+async function photoFind2(small,opt,msg,res){
+  let aiErr='';
   draft._photo=await shrink(small,1000).catch(()=>small);draft._photoBack=!!opt.noCover;
   if(!opt.noCover)$('#pv').innerHTML=cover(draft,URL.createObjectURL(small));
   if(!navigator.onLine){msg.textContent='Fotoğrafla bulmak için internet gerekiyor. Fotoğrafı kapak olarak koydum.';if(!opt.noCover)await setCover(draft._photo);return}
@@ -386,7 +396,7 @@ async function photoFind(file,opt={}){
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
       msg.textContent=`Barkod okundu (${code}) ama kayıtlı baskı bulunamadı. Ön kapağı çekip tekrar dene ya da elle doldur.`;$('#mq').value=code;return;
     }
-    let aiErr='';
+    aiErr='';
     {
       msg.textContent=opt.noCover?'Etiket tanınıyor…':'Kapak tanınıyor…';
       const ai=await aiFind(small,opt.noCover?'label':'cover');
@@ -404,7 +414,7 @@ async function photoFind(file,opt={}){
     msg.textContent=(aiErr?aiErr+' ':'')+'Kapaktaki yazı okunuyor…';
     const text=await readText(small,p=>{msg.textContent=(aiErr?aiErr+' ':'')+`Kapaktaki yazı okunuyor… %${p}`});
     const words=cleanWords(text);
-    if(!words.length){msg.textContent=(aiErr?aiErr+' ':'')+'Kapakta okunabilir yazı da yok. Barkodu çek ya da adını yaz.';return}
+    if(words.length<2){msg.textContent=(aiErr?aiErr+' ':'')+'Kapakta güvenilir okunan yazı yok. Barkodu çek ya da adını yaz.';return}
     $('#mq').value=words.join(' ');
     msg.textContent='Okunan yazıyla aranıyor…';
     const list=await byText(words.join(' '));
@@ -412,7 +422,7 @@ async function photoFind(file,opt={}){
     const top=list[0],second=list[1];
     if((top.score||0)>=95&&(!second||(second.score||0)<top.score)){showList(list.slice(1,8));await pickId(top.id);msg.textContent+=' Yanlışsa aşağıdan doğrusunu seç.';return}
     showList(list);msg.textContent='Kapaktan bulunan olası plaklar. Seninkine dokun.';
-  }catch(err){msg.textContent=err.message||'Fotoğraftan bulunamadı.'}
+  }catch(err){msg.textContent=(aiErr?aiErr+' ':'')+(err.message||'Fotoğraftan bulunamadı.')}
 }
 
 /* ---------- backup / restore / CSV ---------- */
@@ -469,7 +479,8 @@ function initCloud(){
   if(!cloudOn())return;
   cloud.sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true}});
   cloud.sb.auth.onAuthStateChange((ev,session)=>{
-    const u=session&&session.user||null;const changed=(u&&u.id)!==(cloud.user&&cloud.user.id);
+    let u=session&&session.user||null;cloud.anon=!!(u&&u.is_anonymous);if(cloud.anon)u=null; // background guest session for cover recognition only
+    const changed=(u&&u.id)!==(cloud.user&&cloud.user.id);
     cloud.user=u;if(u)hideWelcome();if(changed&&u)setTimeout(afterLogin,0);if(!u){cloud.profile=null;cloud.friends=[];state.friend=null;render()}
   });
 }
@@ -654,12 +665,12 @@ document.addEventListener('click',e=>{
   if(b){if(b.classList.contains('sl')&&!b.classList.contains('on')){centerOn(b,true);return}openDet(b.dataset.id);return}
 });
 document.addEventListener('keydown',e=>{if(state.view!=='crate'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
-$('#addBtn').onclick=()=>{buzz();openForm();if(camSupported())setTimeout(openCam,60)};
+$('#addBtn').onclick=()=>{buzz();if(document.querySelector('#tara.tab[open]'))return;openTara()};
 $('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='crate';const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
 $('#frBtn').onclick=()=>{buzz();if(document.querySelector('#acct.tab[open]'))return;act('acct')};
-for(const id of ['me','acct'])$('#'+id).addEventListener('close',()=>{$('#'+id).classList.remove('tab');navPaint()});
+for(const id of ['me','acct','tara'])$('#'+id).addEventListener('close',()=>{$('#'+id).classList.remove('tab');navPaint()});
 $('#meBtn').onclick=()=>{buzz();if(document.querySelector('#me.tab[open]'))return;act('me')};
-function navPaint(){const tm=document.querySelector('#me.tab[open]'),ta=document.querySelector('#acct.tab[open]');const on=tm?'me':ta?'friends':state.friend?'friends':'home';document.querySelectorAll('#nav [data-n]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.n===on))}
+function navPaint(){const tm=document.querySelector('#me.tab[open]'),ta=document.querySelector('#acct.tab[open]');const tt=document.querySelector('#tara.tab[open]');const on=tt?'scan':tm?'me':ta?'friends':state.friend?'friends':'home';document.querySelectorAll('#nav [data-n]').forEach(b=>b.toggleAttribute('aria-current',b.dataset.n===on))}
 $('#themeBtn').onclick=()=>{setTheme(isDark()?'light':'dark');buzz()};
 $('#searchBtn').onclick=()=>{const sr=$('#sr'),on=!sr.classList.contains('on');sr.classList.toggle('on',on);if(on)$('#q').focus();else{$('#q').value='';state.q='';render()}navPaint()};
 let qt;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{state.q=e.target.value;render()},120)};
@@ -702,6 +713,54 @@ for(const d of document.querySelectorAll('dialog.sheet')){
 }
 
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b||b.dataset.list===state.list)return;state.list=b.dataset.list;try{localStorage.setItem('plak-list',state.list)}catch{}buzz();render()});
+/* ---------- Tara page: turntable + recent scans ---------- */
+const scans=()=>{try{return JSON.parse(localStorage.getItem('plak-scans')||'[]')}catch{return[]}};
+const saveScans=l=>{try{localStorage.setItem('plak-scans',JSON.stringify(l.slice(0,40)))}catch{}};
+async function scanAdd(img,kind){
+  const id='s'+Date.now().toString(36);const l=scans();
+  try{await putCover('scan:'+id,await shrink(img,360))}catch{}
+  l.unshift({id,t:Date.now(),kind,st:'aranıyor'});
+  for(const o of l.slice(40))tx('covers','readwrite',x=>x.delete('scan:'+o.id)).catch(()=>{});
+  saveScans(l);return id;
+}
+function scanSet(id,patch){if(!id)return;const l=scans();const o=l.find(x=>x.id===id);if(!o)return;Object.assign(o,patch);saveScans(l);if($('#tara').open)openTara(true)}
+const scanUrls=new Map();
+async function scanImg(id){if(scanUrls.has(id))return scanUrls.get(id);try{const b=await getCover('scan:'+id);const u=b?URL.createObjectURL(b):'';scanUrls.set(id,u);return u}catch{return''}}
+const ST={bulundu:'Bulundu',eklendi:'Koleksiyonda',istek:'İstiyorum listesinde','bulunamadı':'Bulunamadı',aday:'Seçim bekliyor','aranıyor':'Aranıyor'};
+const BACK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+let taraAll=false;
+async function openTara(keep){
+  const d=$('#tara');if(!keep)taraAll=false;const l=scans();
+  const imgs=await Promise.all(l.map(o=>scanImg(o.id)));
+  const name=o=>o.title?esc(o.title):(o.q?esc(o.q):'Bilinmeyen plak');
+  const sub=o=>esc(o.artist||'');
+  if(taraAll){
+    d.innerHTML=`<div class="nav"><button class="ic" type="button" data-t="back" aria-label="Geri">${BACK}</button><span class="t">Son tarananlar</span><span style="width:44px"></span></div>
+    <div class="scroll tlist">${l.length?l.map((o,i)=>`<button type="button" class="tli" data-s="${o.id}"><span class="tth">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><span class="ttx"><b>${name(o)}</b><span>${sub(o)}</span><small class="tst ${o.st}">${ST[o.st]||''}</small></span></button>`).join(''):'<p class="tempty">Henüz tarama yok.</p>'}</div>`;
+  }else{
+    d.innerHTML=`<div class="scroll tpage">
+    <form class="tsr" id="tsr"><label>${I.mag}<input type="search" id="tq" enterkeyhint="search" placeholder="Albüm ara" autocomplete="off" aria-label="Albüm ara"></label></form>
+    <div class="tt"><i class="led"></i>
+      <button type="button" class="plat" data-t="scan" aria-label="Taramak için dokun"><span class="mat"><span class="tlab"><svg viewBox="0 0 200 200"><defs><path id="tarc" d="M100,100 m-58,0 a58,58 0 1,1 116,0 a58,58 0 1,1 -116,0"/></defs><text><textPath href="#tarc" startOffset="0">TARAMAK İÇİN DOKUN · TARAMAK İÇİN DOKUN ·</textPath></text></svg></span><i class="spd"></i></span></button>
+      <svg class="arm" viewBox="0 0 100 100" aria-hidden="true"><circle cx="78" cy="16" r="7.5" class="ab"/><circle cx="78" cy="16" r="2.6" class="ac"/><path d="M78 16 L80 58 L70 74" class="al"/><rect x="63.5" y="71" width="9" height="13" rx="2" transform="rotate(30 68 77)" class="ah"/></svg>
+    </div>
+    <div class="ths"><h3>Son tarananlar</h3>${l.length?'<button type="button" data-t="all">Tümü</button>':''}</div>
+    ${l.length?`<div class="trow">${l.slice(0,12).map((o,i)=>`<button type="button" class="trc" data-s="${o.id}"><span class="tdisc"><span style="animation-delay:-${(i*1.7)%9}s">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><i></i></span><b>${name(o)}</b><span>${sub(o)}</span></button>`).join('')}</div>`:'<p class="tempty">Taradığın plaklar burada görünecek.</p>'}
+    </div>`;
+  }
+  tabOpen(d);
+}
+$('#tara').addEventListener('click',async e=>{
+  const t=e.target.closest('[data-t]'),sc=e.target.closest('[data-s]');
+  if(t){buzz();if(t.dataset.t==='scan'){t.classList.add('go');setTimeout(()=>{t.classList.remove('go');openForm();if(camSupported())openCam()},260);return}
+    if(t.dataset.t==='all'){taraAll=true;return openTara(true)}if(t.dataset.t==='back'){taraAll=false;return openTara(true)}}
+  if(sc){buzz();const o=scans().find(x=>x.id===sc.dataset.s);if(!o)return;
+    if(o.rid&&state.recs.find(r=>r.id===o.rid))return openDet(o.rid);
+    openForm();const u=await scanImg(o.id);if(u&&o.kind!=='label'){try{const b=await (await fetch(u)).blob();await setCover(b)}catch{}}
+    const q=[o.artist,o.title].filter(Boolean).join(' ')||o.q||'';if(q){$('#mq').value=q;search()}else $('#mqMsg').textContent='Bu taramada bir şey bulunamamıştı. Adını yazıp ara.';}
+});
+$('#tara').addEventListener('submit',e=>{e.preventDefault();const q=($('#tq').value||'').trim();if(!q)return;openForm();$('#mq').value=q;search()});
+$('#frm').addEventListener('close',()=>{if($('#tara').open)openTara(true)});
 /* ---------- in-app camera ---------- */
 const cam={stream:null,timer:0,mode:'cover',busy:false,st:0,prev:null,steady:0,t0:0,auto:localStorage.getItem('plak-auto')!=='off'};
 function camSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
@@ -933,7 +992,7 @@ async function greetName(){
   let n='';
   try{n=localStorage.getItem('plak-name')||''}catch{}
   if(cloud.sb){try{
-    const {data}=await cloud.sb.auth.getSession();const u=data&&data.session&&data.session.user;
+    const {data}=await cloud.sb.auth.getSession();const u=data&&data.session&&!data.session.user.is_anonymous&&data.session.user;
     if(!u)return n;
     const m=u.user_metadata||{};let full=(m.full_name||m.name||'').trim();
     if(!full){const {data:p}=await cloud.sb.from('profiles').select('username,display_name').eq('id',u.id).maybeSingle();full=p?(p.display_name||p.username||''):''}
@@ -944,7 +1003,7 @@ async function greetName(){
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
-  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><span class="vt">BuPlak</span><span class="vs">A</span><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoşgeldin</span><b class="l2"></b></div></div>';
+  h.innerHTML='<div class="hl"><div class="htop"><img class="hicon" src="icon-512-v4.png" alt="" width="60" height="60"><div class="hname">BuPlak</div></div><div class="vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="hhi"><span>Hoşgeldin</span><b class="l2"></b></div></div>';
   document.body.appendChild(h);
   const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
   const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.hhi span').textContent='Hoşgeldin,'}
@@ -962,7 +1021,7 @@ render();
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   if(!standalone&&!state.recs.length&&/iPhone|iPad|Android/i.test(navigator.userAgent))$('#status').textContent='İpucu: Paylaş menüsünden "Ana Ekrana Ekle" ile uygulama gibi açabilirsin.';
   let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
-  if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
+  if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session&&!data.session.user.is_anonymous)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
   if($('#welcome').classList.contains('gone'))greet();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
