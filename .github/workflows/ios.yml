@@ -74,6 +74,7 @@ jobs:
           KC=$RUNNER_TEMP/b.keychain-db
           security create-keychain -p ci "$KC"; security set-keychain-settings -lut 7200 "$KC"; security unlock-keychain -p ci "$KC"
           security import $W/dist.p12 -k "$KC" -P buplak -A -T /usr/bin/codesign
+          for c in AppleWWDRCAG3 AppleWWDRCAG6 AppleWWDRCAG4; do curl -sfL -o $W/$c.cer https://www.apple.com/certificateauthority/$c.cer && security import $W/$c.cer -k "$KC" || true; done
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC" >/dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           security find-identity -v -p codesigning "$KC"
@@ -102,9 +103,11 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Set :get-task-allow false' $W/ent.plist || true
           cat $W/ent.plist
           ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$A/Info.plist")
-          REQ="designated => anchor apple generic and identifier \"$ID\" and (certificate leaf[field.1.2.840.113635.100.6.1.9] /* exists */ or certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\")"
+          REQ="designated => anchor apple generic and identifier \"$ID\" and certificate leaf[subject.OU] = \"$APPLE_TEAM_ID\" and certificate 1[field.1.2.840.113635.100.6.2.1] /* exists */"
           if [ -d "$A/Frameworks" ]; then for f in "$A"/Frameworks/*; do codesign -f -s $(cat $W/cert.sha1) --keychain $RUNNER_TEMP/b.keychain-db "$f"; done; fi
           codesign -f -s $(cat $W/cert.sha1) --keychain $RUNNER_TEMP/b.keychain-db --entitlements $W/ent.plist -r="$REQ" "$A"
+          codesign -dvv "$A" 2>&1 | grep -i "authority\|TeamIdentifier" || true
+          codesign -d -r- "$A" || true
           codesign --verify --deep --strict --verbose=2 "$A"
           codesign -d -r- "$A"
           (cd $P && zip -qry BuPlak.ipa Payload)
