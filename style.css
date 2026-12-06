@@ -623,3 +623,12 @@ html .ni.scan svg.rec{width:24px;height:24px}
 .tvin .vlab .hole{background:var(--bg)}
 @media(orientation:landscape) and (max-height:540px){.tvin{width:min(62vh,300px)}}
 @media (prefers-reduced-motion:reduce){.tvin .vdisc{animation:none}}
+
+/* camera: icons, blue accents */
+.cmodes button{display:flex;align-items:center;gap:6px}
+.cmodes button svg{width:16px;height:16px;flex:none}
+html .cmodes button[aria-pressed=true]{background:var(--accent);color:#fff}
+html .shut{border-color:var(--accent)}
+html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
+.chint{display:flex;align-items:center;gap:8px}
+.chint::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}

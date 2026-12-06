@@ -836,6 +836,10 @@ $('#tara').addEventListener('click',async e=>{
 $('#tara').addEventListener('submit',e=>{e.preventDefault();const q=($('#tq').value||'').trim();if(!q)return;openForm();$('#mq').value=q;search()});
 $('#frm').addEventListener('close',()=>{if($('#tara').open)openTara(true)});
 /* ---------- in-app camera ---------- */
+const CMI={
+  cover:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="12" cy="12" r="3.2"/></svg>',
+  barcode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6v12M7.5 6v12M10 6v12M13.5 6v12M16 6v12M20 6v12"/></svg>',
+  label:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></svg>'};
 const cam={stream:null,timer:0,mode:'cover',busy:false,st:0,prev:null,steady:0,t0:0,auto:localStorage.getItem('plak-auto')!=='off'};
 function camSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
 async function openCam(){
@@ -843,7 +847,7 @@ async function openCam(){
   d.innerHTML=`<video playsinline muted autoplay></video><div class="cshade"></div>
    <div class="cframe ${cam.mode}"><i></i><i></i><i></i><i></i></div>
    <div class="ctop"><button type="button" class="cbtn" data-c="close" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="chint" id="chint"></span><button type="button" class="cauto" data-c="auto" aria-pressed="${cam.auto}">Otomatik</button></div>
-   <div class="cbot"><div class="cmodes">${[['cover','Kapak'],['barcode','Barkod'],['label','Etiket']].map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${cam.mode===k}">${l}</button>`).join('')}</div>
+   <div class="cbot"><div class="cmodes">${[['cover','Kapak'],['barcode','Barkod'],['label','Etiket']].map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${cam.mode===k}">${CMI[k]}${l}</button>`).join('')}</div>
    <div class="crow"><button type="button" class="cbtn lib" data-c="lib" aria-label="Fotoğraflardan seç"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L16 12l4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg></button><button type="button" class="shut" data-c="shot" aria-label="Çek"><i></i></button><span style="width:52px"></span></div></div>`;
   d.classList.remove('flash');d.showModal();camHint();
   try{
@@ -853,6 +857,15 @@ async function openCam(){
   }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');$('#snap')&&$('#snap').click()}
 }
 function camHint(){const h=$('#chint');if(h)h.textContent=cam.mode==='barcode'?'Barkodu çerçeveye getir':cam.mode==='label'?'Plağın ortasındaki etiketi çek':'Ön kapağı çerçeveye sığdır'}
+function grabFrame(max){
+  const v=$('#camd video'),f=$('#camd .cframe');if(!v||!v.videoWidth||!f)return grab(max);
+  const R=v.getBoundingClientRect(),F=f.getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight;
+  const k=Math.max(R.width/vw,R.height/vh),ox=(R.width-vw*k)/2,oy=(R.height-vh*k)/2,pad=Math.min(F.width,F.height)*.03;
+  let sx=(F.left-pad-R.left-ox)/k,sy=(F.top-pad-R.top-oy)/k,sw=(F.width+pad*2)/k,sh=(F.height+pad*2)/k;
+  sx=Math.max(0,sx);sy=Math.max(0,sy);sw=Math.min(vw-sx,sw);sh=Math.min(vh-sy,sh);
+  const sc=Math.min(1,max/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
+  c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);return c;
+}
 function grab(max){const v=$('#camd video');if(!v||!v.videoWidth)return null;const s=Math.min(1,max/Math.max(v.videoWidth,v.videoHeight));const c=document.createElement('canvas');c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c}
 function camLive(){
   clearInterval(cam.timer);
@@ -886,7 +899,7 @@ function camSteady(){
   },160);
 }
 async function camShot(){
-  const d=$('#camd');const c=grab(2000);if(!c)return;d.classList.add('flash');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));const mode=cam.mode;closeCam();
+  const d=$('#camd');const c=grabFrame(2000);if(!c)return;d.classList.add('flash');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));const mode=cam.mode;closeCam();
   const f=new File([blob],'foto.jpg',{type:'image/jpeg'});
   if(mode==='label'){draft._labelImg=await shrink(f,700).catch(()=>null);toast('Etiket fotoğrafı eklendi');return photoFind(f,{noCover:true})}
   return photoFind(f);
