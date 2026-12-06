@@ -821,7 +821,7 @@ async function openTara(keep){
   const sub=o=>esc(o.artist||'');
   if(taraAll){
     d.innerHTML=`<div class="nav"><button class="ic" type="button" data-t="back" aria-label="Geri">${BACK}</button><span class="t">Son tarananlar</span>${l.length?`<button class="tx${taraEdit?' b':''}" type="button" data-t="edit">${taraEdit?'Bitti':'Düzenle'}</button>`:'<span style="width:44px"></span>'}</div>
-    <div class="scroll tlist${taraEdit?' edit':''}">${l.length?l.map((o,i)=>`<div class="tlr">${taraEdit?`<button type="button" class="tdel" data-t="del" data-id="${o.id}" aria-label="Taramayı sil"><i></i></button>`:''}<button type="button" class="tli" data-s="${o.id}"><span class="tth">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><span class="ttx"><b>${name(o)}</b><span>${sub(o)}</span><small class="tst ${o.st}">${ST[o.st]||''}</small></span></button></div>`).join('')+(taraEdit?`<button type="button" class="tclr" data-t="clear">Tümünü temizle</button><p class="tnote">Sadece tarama geçmişi silinir, koleksiyonundaki plaklar kalır.</p>`:''):'<p class="tempty">Henüz tarama yok.</p>'}</div>`;
+    <div class="scroll tlist${taraEdit?' edit':''}">${l.length?l.map((o,i)=>`<div class="tlr${taraEdit?'':' tswr'}">${taraEdit?'':`<button type="button" class="tswd" data-t="del" data-id="${o.id}" tabindex="-1">Sil</button>`}${taraEdit?`<button type="button" class="tdel" data-t="del" data-id="${o.id}" aria-label="Taramayı sil"><i></i></button>`:''}<button type="button" class="tli" data-s="${o.id}"><span class="tth">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><span class="ttx"><b>${name(o)}</b><span>${sub(o)}</span><small class="tst ${o.st}">${ST[o.st]||''}</small></span></button></div>`).join('')+(taraEdit?`<button type="button" class="tclr" data-t="clear">Tümünü temizle</button><p class="tnote">Sadece tarama geçmişi silinir, koleksiyonundaki plaklar kalır.</p>`:''):'<p class="tempty">Henüz tarama yok.</p>'}</div>`;
   }else{
     d.innerHTML=`<div class="scroll tpage">
     <form class="tsr" id="tsr"><label>${I.mag}<input type="search" id="tq" enterkeyhint="search" placeholder="Albüm ara" autocomplete="off" aria-label="Albüm ara"></label></form>
@@ -832,7 +832,20 @@ async function openTara(keep){
   }
   tabOpen(d);
 }
+// swipe left on a row in "Son tarananlar": reveals Sil; a long swipe deletes
+{let sw=null;const T=$('#tara'),W=80;
+  const close=(x)=>T.querySelectorAll('.tlr.open').forEach(r=>{if(r!==x){r.classList.remove('open');r.querySelector('.tli').style.transform=''}});
+  T.addEventListener('touchstart',e=>{const r=e.target.closest('.tlr.tswr');if(!r){close();return}close(r);const t=e.touches[0];sw={r,b:r.querySelector('.tli'),x:t.clientX,y:t.clientY,o:r.classList.contains('open')?-W:0,d:0,h:null}},{passive:true});
+  T.addEventListener('touchmove',e=>{if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
+    if(sw.h===null){if(Math.abs(dx)<6&&Math.abs(dy)<6)return;sw.h=Math.abs(dx)>Math.abs(dy);if(sw.h)sw.b.style.transition='none'}
+    if(!sw.h)return;if(e.cancelable)e.preventDefault();sw.d=Math.min(0,sw.o+dx);sw.b.style.transform=`translateX(${sw.d}px)`;sw.r.classList.toggle('far',-sw.d>sw.r.clientWidth*.55)},{passive:false});
+  T.addEventListener('touchend',()=>{if(!sw)return;const {r,b,d,h}=sw;sw=null;if(!h)return;b.style.transition='';T.dataset.swiped=Date.now();
+    if(-d>r.clientWidth*.55){b.style.transform=`translateX(${-r.clientWidth}px)`;buzz();const id=r.querySelector('.tswd').dataset.id;setTimeout(()=>scanDel([id]),200);return}
+    if(-d>W/2){r.classList.add('open');b.style.transform=`translateX(${-W}px)`}else{r.classList.remove('open');b.style.transform=''}});
+}
 $('#tara').addEventListener('click',async e=>{
+  if(Date.now()-(+$('#tara').dataset.swiped||0)<350){e.stopPropagation();return}
+  {const op=$('#tara .tlr.open');if(op&&!e.target.closest('.tswd')){op.classList.remove('open');op.querySelector('.tli').style.transform='';return}}
   const t=e.target.closest('[data-t]'),sc=e.target.closest('[data-s]');
   if(t){buzz();if(t.dataset.t==='scan'){t.classList.add('go');setTimeout(()=>{t.classList.remove('go');openForm();if(camSupported())openCam()},260);return}
     if(t.dataset.t==='all'){taraAll=true;return openTara(true)}if(t.dataset.t==='back'){taraAll=false;taraEdit=false;return openTara(true)}
