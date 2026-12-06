@@ -841,3 +841,8 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 html,body{touch-action:manipulation}
 .rmore{display:block;margin:0 0 12px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .story .rmore{margin:-2px 0 8px}
+/* profile settings page: headers above cards */
+.pgh{margin:26px 36px 8px;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0}
+.pgh+.pg{margin-top:0}
+.mset{padding-bottom:30px}
+.mset .pg:first-child{margin-top:14px}

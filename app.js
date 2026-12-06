@@ -1164,7 +1164,11 @@ async function loadAvatar(){try{const b=await getCover('me-avatar');if(avUrl)URL
 function meBtnPaint(){const m=$('#meBtn');const b=m&&m.querySelector('.nav-av');if(!b)return;m.classList.toggle('has',!!avUrl);const has=!!avUrl;b.classList.toggle('has',has);if(has){b.dataset.svg=b.dataset.svg||b.innerHTML;b.innerHTML=`<img src="${avUrl}" alt="">`}else if(b.dataset.svg)b.innerHTML=b.dataset.svg}
 const trMonth=d=>d.toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
 const ROW=(k,label,extra='',chev=true)=>`<button type="button" class="prow" data-p="${k}"><span>${label}</span>${extra}${chev?'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>':''}</button>`;
-async function openMe(){
+const GH=t=>`<h4 class="pgh">${t}</h4>`;
+const OUTR=(k,label,extra='')=>`<button type="button" class="prow" data-p="${k}"><span>${label}</span>${extra}<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg></button>`;
+let meView='main';
+async function openMe(view){
+  meView=view||'main';
   const d=$('#me');const own=state.recs.filter(r=>!r.want),want=state.recs.filter(r=>r.want);
   const now=new Date(),m0=new Date(now.getFullYear(),now.getMonth(),1).getTime();
   const month=own.filter(r=>(r.added||0)>=m0).length,artists=new Set(own.map(r=>(r.artist||'').toLocaleLowerCase('tr')).filter(Boolean)).size;
@@ -1176,30 +1180,49 @@ async function openMe(){
   const title=name||(user?'@'+user:'Plak sever');
   const sub=cloud.user?(user&&name?'@'+user:''):'';
   const stat=(n,l)=>`<div class="st"><b>${n}</b><span>${l}</span></div>`;
-  d.innerHTML=`<div class="nav"><button class="ic" type="button" data-p="close" aria-label="Kapat">${I.down}</button><span class="t">Profil</span><span style="width:44px"></span></div>
+  const gear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  const back='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>';
+  let body;
+  if(meView==='set'){
+    body=`<div class="nav"><button class="ic" type="button" data-p="main" aria-label="Geri">${back}</button><span class="t">Ayarlar</span><span style="width:44px"></span></div>
+  <div class="scroll mset">
+    ${GH('Hesap')}<div class="pg">${cloud.user?ROW('friends','Giriş',`<em>${esc((cloud.user.app_metadata&&cloud.user.app_metadata.provider)==='google'?'Google':'E-posta')}</em>`,false)+(cloud.profile?ROW('friends','Kullanıcı adı',`<em>@${esc(cloud.profile.username)}</em>`,false):''):ROW('signin','Giriş yap ya da hesap aç')}</div>
+    ${GH('Tercihler')}<div class="pg"><button type="button" class="prow" data-p="motion" role="switch" aria-checked="${motion.on}"><span>Eğince çevir</span><i class="sw"></i></button>${ROW('theme','Görünüm',`<em>${isDark()?'Gece':'Gündüz'}</em>`,false)}</div>
+    ${GH('Verilerin')}<div class="pg">${ROW('backup','Yedek al')}${ROW('restore','Yedekten geri yükle')}${ROW('imp','CSV içe aktar')}</div>
+    ${GH('Paylaş')}<div class="pg">${OUTR('share','Arkadaşınla paylaş')}</div>
+    ${GH('Yasal')}<div class="pg">${ROW('legal','Gizlilik ve kaynaklar')}</div>
+    ${cloud.user?`<div class="pg" style="margin-top:28px">${ROW('logout','Çıkış yap','',false)}${ROW('wipe','Hesabımı ve verilerimi sil','',false)}</div>`:''}
+    <p class="ver">BuPlak</p></div>`;
+  }else if(meView==='legal'){
+    body=`<div class="nav"><button class="ic" type="button" data-p="set" aria-label="Geri">${back}</button><span class="t">Gizlilik ve kaynaklar</span><span style="width:44px"></span></div>
+  <div class="scroll mset">
+    <div class="pg" style="margin-top:14px">${OUTR('privacy','Gizlilik ve KVKK')}</div>
+    ${GH('Veri kaynakları')}<div class="pg">${OUTR('src-arch','Album data provided by Discogs')}${OUTR('src-mb','MusicBrainz ve Cover Art Archive')}${OUTR('src-wiki','Wikipedia (CC BY-SA)')}</div>
+    <p class="legal" style="text-align:left;margin:12px 36px 0">This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.</p></div>`;
+  }else{
+    body=`<div class="nav"><span style="width:44px"></span><span class="t">Profil</span><button class="ic" type="button" data-p="set" aria-label="Ayarlar">${gear}</button></div>
   <div class="scroll"><div class="me-hero">
     <button type="button" class="me-av" data-p="avatar" aria-label="Profil fotoğrafı">${avUrl?`<img src="${avUrl}" alt="">`:`<span>${esc((name||user||'B').slice(0,1).toLocaleUpperCase('tr'))}</span>`}<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.4-2h4.8l1.4 2h1.7A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg></i></button>
     <div class="me-id"><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}${since?`<p class="since">${esc(since)} tarihinden beri</p>`:''}</div>
   </div>
   <div class="stats">${stat(own.length,'Koleksiyon')}${stat(month?'+'+month:'0','Bu ay eklenen')}${stat(want.length,'İstiyorum')}${stat(artists,'Sanatçı')}</div>
   <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${cloud.friends.length||''}</em>`):ROW('signin','Giriş yap ya da hesap aç','')}</div>
-  <div class="pg"><h4>Ayarlar</h4>
-    <button type="button" class="prow" data-p="motion" role="switch" aria-checked="${motion.on}"><span>Eğince çevir</span><i class="sw"></i></button>
-    ${ROW('theme','Görünüm',`<em>${isDark()?'Gece':'Gündüz'}</em>`,false)}
-  </div>
-  <div class="pg"><h4>Verilerin</h4>${ROW('backup','Yedek al')}${ROW('restore','Yedekten geri yükle')}${ROW('imp','CSV içe aktar')}</div>
-  <p class="legal">This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.</p>
-  <div class="pg"><h4>Hesap</h4>${cloud.user&&cloud.profile?ROW('friends','Kullanıcı adı',`<em>@${esc(cloud.profile.username)}</em>`,false):''}${ROW('privacy','Gizlilik ve KVKK')}${cloud.user?ROW('logout','Çıkış yap','',false)+ROW('wipe','Hesabımı ve verilerimi sil','',false):''}</div>
-  <p class="ver">BuPlak</p>
   </div>`;
-  tabOpen(d);
+  }
+  d.innerHTML=body;
+  if(!d.open)tabOpen(d);
 }
 $('#me').addEventListener('click',async e=>{
   const b=e.target.closest('[data-p]');if(!b)return;const d=$('#me'),p=b.dataset.p;buzz();
   if(p==='close')return sheetClose(d);
+  if(p==='set'||p==='main'||p==='legal'){openMe(p);d.querySelector('.scroll')&&(d.querySelector('.scroll').scrollTop=0);return}
+  if(p==='share'){const u='https://beguney.github.io/bu-plak/';try{if(navigator.share)await navigator.share({title:'BuPlak',text:'Plak koleksiyonumu BuPlak\'ta tutuyorum.',url:u});else{await navigator.clipboard.writeText(u);toast('Bağlantı kopyalandı')}}catch{}return}
+  if(p==='src-arch')return window.open('https://www.discogs.com','_blank','noopener');
+  if(p==='src-mb')return window.open('https://musicbrainz.org','_blank','noopener');
+  if(p==='src-wiki')return window.open('https://www.wikipedia.org','_blank','noopener');
   if(p==='avatar')return $('#avf').click();
   if(p==='motion'){if(motion.on){mSet('off');stopMotion()}else await askMotion();return mMenu()}
-  if(p==='theme'){setTheme(!isDark());return openMe()}
+  if(p==='theme'){setTheme(!isDark());return openMe(meView)}
   if(p==='friends'){sheetClose(d);return act('acct')}
   if(p==='signin'){sheetClose(d);return openAccount()}
   if(p==='backup')return backup();
