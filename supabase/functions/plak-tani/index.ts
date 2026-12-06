@@ -80,6 +80,7 @@ async function archiveLookup(code: string) {
       artist: clean(artist || ""), title: rest.join(" - ").trim(), label: String(((vinyl.label as string[]) || [])[0] || ""),
       catno: String(vinyl.catno || ""), year: String(vinyl.year || ""), barcode: code, confidence: 1, exact: true, source: "arsiv",
       genre: String(((vinyl.style as string[]) || (vinyl.genre as string[]) || [])[0] || ""), cover,
+      src_url: vinyl.uri ? "https://www.discogs.com" + String(vinyl.uri) : "", // attribution link required by the archive's API terms
     };
   }
   return null;

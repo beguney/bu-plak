@@ -193,6 +193,7 @@ const SVC={spotify:['Spotify\'da',q=>'https://open.spotify.com/search/'+encodeUR
 const getSvc=()=>{try{const v=localStorage.getItem('plak-svc');return SVC[v]?v:''}catch{return''}};
 function listenRow(){const s=getSvc();return`<div class="listen"><button type="button" class="lbtn" data-act="listen"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>${s?SVC[s][0]+' dinle':'Dinle'}</span></button>${s?'<button type="button" class="lchg" data-act="svc" aria-label="Uygulamayı değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></button>':''}</div><div class="svcs" hidden>${Object.entries(SVC).map(([k,[n]])=>`<button type="button" data-svc="${k}"${k===s?' aria-current="true"':''}><span>${n.replace(/'.*/,'')}</span>${k===s?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':''}</button>`).join('')}</div>`}
 function openSvc(k,r){try{localStorage.setItem('plak-svc',k)}catch{}const q=[r.artist,r.title].filter(Boolean).join(' ');window.open(SVC[k][1](q),'_blank','noopener')}
+const SRCNOTE=u=>u?`<a class="srcn" href="${esc(u)}" target="_blank" rel="noopener">Data provided by Discogs.</a>`:'';
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   const alb=[['Sanatçı',r.artist],['Yıl',r.year],['Tür',r.genre]].filter(x=>x[1]);
@@ -211,6 +212,7 @@ function openDet(id){
     <div data-pane="b" hidden>${ed.length?kv(ed):'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}</div>
     <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
     ${ro?`<div style="height:96px"></div>${FAB(`type="button" data-act="copy" data-w="" data-id="${esc(r.id)}"`,`type="button" data-act="copy" data-w="1" data-id="${esc(r.id)}"`)}`:''}
+    ${r.srcUrl?`<p class="srcp">${SRCNOTE(r.srcUrl)}</p>`:''}
     ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}">Plağı sil</button>`}
    </div></div></div>`;
   d.showModal();buzz();
@@ -366,6 +368,7 @@ async function pick(el){
   const ok=await pickId(el.dataset.mbid);if(ok)$('#res').innerHTML='';else el.removeAttribute('aria-busy');
 }
 async function pickId(id){
+  delete draft.srcUrl;
   const msg=$('#mqMsg');msg.textContent='Baskı bilgileri alınıyor…';
   try{
     const x=await mb(`release/${encodeURIComponent(id)}?inc=artist-credits+labels+recordings+release-groups+genres+tags`);
@@ -474,11 +477,11 @@ async function photoFind2(small,opt,msg,res){
         // exact barcode hit in the big record archive
         const list=await byFields(ai).catch(()=>[]);const hit=list.find(r=>bcMatch(r,code));
         if(hit){showList(list.filter(r=>r!==hit).slice(0,9));await pickId(hit.id)}
-        else{['artist','title','year','label','catno','genre'].forEach(k=>ai[k]&&setField(k,ai[k]));
+        else{['artist','title','year','label','catno','genre'].forEach(k=>ai[k]&&setField(k,ai[k]));draft.srcUrl=ai.src_url||'https://www.discogs.com';
           if(ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}
           if(list.length)showList(list.slice(0,9))}
         draft.barcode=code;$('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
-        msg.textContent=`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+')':''}.`;return}
+        msg.innerHTML=esc(`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+')':''}. `)+(draft.srcUrl?SRCNOTE(draft.srcUrl):'');return}
       if(ai&&!ai.err&&(ai.title||ai.catno)){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
@@ -1099,6 +1102,7 @@ async function openMe(){
     ${ROW('theme','Görünüm',`<em>${isDark()?'Gece':'Gündüz'}</em>`,false)}
   </div>
   <div class="pg"><h4>Verilerin</h4>${ROW('backup','Yedek al')}${ROW('restore','Yedekten geri yükle')}${ROW('imp','CSV içe aktar')}</div>
+  <p class="legal">This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.</p>
   <div class="pg">${ROW('privacy','Gizlilik ve KVKK')}${cloud.user?ROW('logout','Çıkış yap','',false):''}</div>
   <p class="ver">BuPlak</p>
   </div>`;
