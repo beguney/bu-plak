@@ -645,20 +645,20 @@ for(const d of document.querySelectorAll('dialog.sheet')){
 
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b||b.dataset.list===state.list)return;state.list=b.dataset.list;try{localStorage.setItem('plak-list',state.list)}catch{}buzz();render()});
 /* ---------- in-app camera ---------- */
-const cam={stream:null,timer:0,mode:'cover',busy:false};
+const cam={stream:null,timer:0,mode:'cover',busy:false,st:0,prev:null,steady:0,t0:0,auto:localStorage.getItem('plak-auto')!=='off'};
 function camSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)}
 async function openCam(){
   let d=$('#camd');if(!d){d=document.createElement('dialog');d.id='camd';d.className='camd';document.body.appendChild(d)}
   d.innerHTML=`<video playsinline muted autoplay></video><div class="cshade"></div>
    <div class="cframe ${cam.mode}"><i></i><i></i><i></i><i></i></div>
-   <div class="ctop"><button type="button" class="cbtn" data-c="close" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="chint" id="chint"></span><span style="width:44px"></span></div>
+   <div class="ctop"><button type="button" class="cbtn" data-c="close" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span class="chint" id="chint"></span><button type="button" class="cauto" data-c="auto" aria-pressed="${cam.auto}">Otomatik</button></div>
    <div class="cbot"><div class="cmodes">${[['cover','Kapak'],['barcode','Barkod'],['label','Etiket']].map(([k,l])=>`<button type="button" data-m="${k}" aria-pressed="${cam.mode===k}">${l}</button>`).join('')}</div>
    <div class="crow"><button type="button" class="cbtn lib" data-c="lib" aria-label="Fotoğraflardan seç"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m4 16 4.5-4.5 4 4L16 12l4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg></button><button type="button" class="shut" data-c="shot" aria-label="Çek"><i></i></button><span style="width:52px"></span></div></div>`;
   d.showModal();camHint();
   try{
     cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false});
     const v=d.querySelector('video');v.srcObject=cam.stream;await v.play().catch(()=>{});
-    camLive();
+    camLive();camSteady();
   }catch(e){closeCam();toast('Kameraya erişilemedi. İzin verip tekrar dene, ya da fotoğraflardan seç.');$('#snap')&&$('#snap').click()}
 }
 function camHint(){const h=$('#chint');if(h)h.textContent=cam.mode==='barcode'?'Barkodu çerçeveye getir':cam.mode==='label'?'Plağın ortasındaki etiketi çek':'Ön kapağı çerçeveye sığdır'}
@@ -674,20 +674,43 @@ function camLive(){
     }catch{}finally{cam.busy=false}
   },450);
 }
-function closeCam(){clearInterval(cam.timer);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}const d=$('#camd');if(d&&d.open)d.close()}
+/* auto capture: when the picture inside the frame holds still and has detail, shoot by itself */
+function camSteady(){
+  clearInterval(cam.st);cam.prev=null;cam.steady=0;cam.t0=Date.now();
+  const N=24,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d',{willReadFrequently:true});
+  cam.st=setInterval(()=>{
+    const v=$('#camd video'),f=$('#camd .cframe');if(!v||!v.videoWidth||!f||cam.busy)return;
+    if(!cam.auto||cam.mode==='barcode'||Date.now()-cam.t0<1200){f.style.removeProperty('--p');f.classList.remove('lock');cam.steady=0;return}
+    const m=Math.min(v.videoWidth,v.videoHeight)*.62;cx.drawImage(v,(v.videoWidth-m)/2,(v.videoHeight-m)/2*.9,m,m,0,0,N,N);
+    const px=cx.getImageData(0,0,N,N).data,g=new Float32Array(N*N);let sum=0;
+    for(let i=0;i<N*N;i++){g[i]=px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11;sum+=g[i]}
+    const mean=sum/(N*N);let vr=0,df=0;for(let i=0;i<N*N;i++){vr+=(g[i]-mean)**2;if(cam.prev)df+=Math.abs(g[i]-cam.prev[i])}
+    const sd=Math.sqrt(vr/(N*N));df=cam.prev?df/(N*N):99;cam.prev=g;
+    if(df<5.5&&sd>16)cam.steady++;else cam.steady=Math.max(0,cam.steady-(df>12?99:2));
+    const need=7,p=Math.min(1,cam.steady/need);
+    f.classList.toggle('lock',p>0);f.style.setProperty('--p',p.toFixed(2));
+    const h=$('#chint');if(h)h.textContent=p>0?'Sabit tut…':(cam.mode==='label'?'Plağın ortasındaki etiketi çek':'Ön kapağı çerçeveye sığdır');
+    if(cam.steady>=need){clearInterval(cam.st);f.classList.add('hit');camShot()}
+  },160);
+}
+async function camShot(){
+  const d=$('#camd');const c=grab(2000);if(!c)return;d.classList.add('flash');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));const mode=cam.mode;closeCam();
+  const f=new File([blob],'foto.jpg',{type:'image/jpeg'});
+  if(mode==='label'){draft._labelImg=await shrink(f,700).catch(()=>null);toast('Etiket fotoğrafı eklendi');return photoFind(f,{noCover:true})}
+  return photoFind(f);
+}
+function closeCam(){clearInterval(cam.timer);clearInterval(cam.st);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}const d=$('#camd');if(d&&d.open)d.close()}
 document.addEventListener('click',async e=>{
   const d=$('#camd');
   const opener=e.target.closest('[data-cam]');
   if(opener&&camSupported()){e.preventDefault();e.stopPropagation();buzz();openCam();return}
   if(!d||!d.open||!d.contains(e.target))return;
-  const m=e.target.closest('[data-m]');if(m){cam.mode=m.dataset.m;d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b===m));d.querySelector('.cframe').className='cframe '+cam.mode;camHint();buzz();return}
+  const m=e.target.closest('[data-m]');if(m){cam.mode=m.dataset.m;d.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b===m));d.querySelector('.cframe').className='cframe '+cam.mode;cam.steady=0;cam.t0=Date.now();camHint();buzz();return}
   const b=e.target.closest('[data-c]');if(!b)return;
   if(b.dataset.c==='close'){closeCam();return}
   if(b.dataset.c==='lib'){closeCam();$('#snap')&&$('#snap').click();return}
-  if(b.dataset.c==='shot'){const c=grab(2000);if(!c)return;d.classList.add('flash');buzz();const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.9));const mode=cam.mode;closeCam();
-    const f=new File([blob],'foto.jpg',{type:'image/jpeg'});
-    if(mode==='label'){draft._labelImg=await shrink(f,700).catch(()=>null);toast('Etiket fotoğrafı eklendi');return photoFind(f,{noCover:true})}
-    return photoFind(f)}
+  if(b.dataset.c==='shot'){clearInterval(cam.st);return camShot()}
+  if(b.dataset.c==='auto'){cam.auto=!cam.auto;try{localStorage.setItem('plak-auto',cam.auto?'on':'off')}catch{}b.setAttribute('aria-pressed',cam.auto);cam.steady=0;camHint();buzz();toast(cam.auto?'Otomatik çekim açık':'Otomatik çekim kapalı')}
 },true);
 document.addEventListener('cancel',e=>{if(e.target.id==='camd'){closeCam()}},true);
 /* ---------- home sections ---------- */

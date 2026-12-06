@@ -434,3 +434,8 @@ dialog.camd::backdrop{background:#000}
 .shut i{border-radius:50%;background:#fff;transition:transform .12s}
 .shut:active i{transform:scale(.9)}
 .disc.img::after{background:var(--labimg) center/cover!important}
+.cauto{height:32px;padding:0 12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.25);color:rgba(255,255,255,.75);font:500 12.5px var(--font,inherit);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.cauto[aria-pressed="true"]{background:#fff;color:#111;border-color:#fff}
+.cframe.lock i{border-color:color-mix(in srgb,var(--accent) calc(var(--p,0)*100%),#fff)}
+.cframe.label.lock{border-color:color-mix(in srgb,var(--accent) calc(var(--p,0)*100%),#fff)}
+.cframe.lock{transform:translate(-50%,-50%) scale(calc(1 - var(--p,0)*.025))}
