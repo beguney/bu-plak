@@ -336,7 +336,8 @@ dialog.sheet>form>.fab,dialog.sheet>.fab{position:absolute;margin:0}
 .prow span{flex:1}
 .prow em{font-style:normal;color:var(--mute);font-size:14.5px}
 .prow .chev{width:18px;height:18px;color:var(--faint)}
-.prow[data-p=logout]{color:var(--red)}
+.prow[data-p=logout]{color:var(--ink)}
+.prow[data-p=wipe]{color:var(--red)}
 .sw{position:relative;width:46px;height:28px;border-radius:14px;background:var(--fill);transition:background .2s;flex:none}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .25s var(--ease)}
 .prow[aria-checked=true] .sw{background:var(--accent)}
@@ -730,7 +731,7 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 /* room for ş / g descenders inside the reveal mask */
 .spl-l{padding-bottom:.24em;margin-bottom:-.16em}
 /* empty shelf: one centred, slowly spinning record (same record as the opening) */
-.eart{display:flex;justify-content:center;margin:0 auto 30px}
+.eart{display:flex;justify-content:center;margin:28px auto 30px}
 .vin.evin{width:min(46vw,190px);margin:0;opacity:1;transform:none;animation:rise .9s var(--ease) both}
 .evin .vdisc{animation:vspin 16s linear infinite}
 .evin .vlab .hole{background:var(--bg)}

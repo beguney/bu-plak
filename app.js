@@ -3,7 +3,7 @@
 const VN={crate:'Yan yana',dig:'Kasa',grid:'Izgara',list:'Liste'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={recs:[],view:'crate',q:'',genre:'',sort:'added',list:'raf'};
+const state={recs:[],view:'dig',q:'',genre:'',sort:'added',list:'raf'};
 const urls=new Map(); // record id -> object URL of its stored cover
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
@@ -741,7 +741,7 @@ function openAccount(mode){
     <div class="scroll"><div class="acc-hero"><div class="av">${esc(cloud.profile.username.slice(0,1).toUpperCase())}</div><h2>@${esc(cloud.profile.username)}</h2><p>${state.recs.length} plak · hesabına kayıtlı</p></div>
     <div class="fg"><h4>Arkadaş ekle</h4><form id="ff2" class="fsr" style="margin:0" novalidate><label>${I.plus}<input id="fu" placeholder="Kullanıcı adı" autocapitalize="none" autocomplete="off" enterkeyhint="go"></label></form><p class="msg" id="fmsg" style="text-align:left;margin:8px 0 0"></p></div>
     <div class="fg"><h4>Rafları</h4>${cloud.friends.length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaş eklemedin. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz.</p>'}</div>
-    <button class="del" type="button" data-act="logout" style="color:var(--mute)">Çıkış yap</button><button class="del" type="button" data-act="wipe">Hesabımı ve verilerimi sil</button><p class="legal"><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik ve KVKK</a></p></div>`;
+</div>`;
   }
   tabOpen(f);requestAnimationFrame(()=>fitMarks(f));
 }
@@ -874,7 +874,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(state.view==='grid'||state.view==='list'||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return;if(e.key==='ArrowRight'){e.preventDefault();step(1)}if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}});
 $('#addBtn').onclick=()=>{buzz();if(document.querySelector('#tara.tab[open]'))return;openTara()};
-$('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='crate';dig.c=0;const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
+$('#homeBtn').onclick=()=>{buzz();tabsClose();if(state.friend){act('mine');return}state.list='raf';state.view='dig';dig.c=0;const sr=$('#sr');if(sr.classList.contains('on')){sr.classList.remove('on');$('#q').value='';state.q=''}state.filt=null;render();const v=$('#view');v.scrollTo({top:0,behavior:'smooth'});const c=$('#crate'),f=c&&c.querySelector('.sl');if(f)centerOn(f,true)};
 $('#frBtn').onclick=()=>{buzz();if(document.querySelector('#acct.tab[open]'))return;act('acct')};
 for(const id of ['me','acct','tara'])$('#'+id).addEventListener('close',()=>{$('#'+id).classList.remove('tab');navPaint()});
 $('#meBtn').onclick=()=>{buzz();if(document.querySelector('#me.tab[open]'))return;act('me')};
@@ -1189,7 +1189,7 @@ async function openMe(){
   </div>
   <div class="pg"><h4>Verilerin</h4>${ROW('backup','Yedek al')}${ROW('restore','Yedekten geri yükle')}${ROW('imp','CSV içe aktar')}</div>
   <p class="legal">This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.</p>
-  <div class="pg">${ROW('privacy','Gizlilik ve KVKK')}${cloud.user?ROW('logout','Çıkış yap','',false):''}</div>
+  <div class="pg"><h4>Hesap</h4>${cloud.user&&cloud.profile?ROW('friends','Kullanıcı adı',`<em>@${esc(cloud.profile.username)}</em>`,false):''}${ROW('privacy','Gizlilik ve KVKK')}${cloud.user?ROW('logout','Çıkış yap','',false)+ROW('wipe','Hesabımı ve verilerimi sil','',false):''}</div>
   <p class="ver">BuPlak</p>
   </div>`;
   tabOpen(d);
@@ -1206,6 +1206,7 @@ $('#me').addEventListener('click',async e=>{
   if(p==='restore')return $('#bak').click();
   if(p==='imp')return $('#csv').click();
   if(p==='privacy')return window.open('gizlilik.html','_blank','noopener');
+  if(p==='wipe'){const b=d.querySelector('[data-p=wipe] span');if(!d._wipeOk){d._wipeOk=true;b.textContent='Emin misin? Tekrar bas';setTimeout(()=>{d._wipeOk=false;if(b.isConnected)b.textContent='Hesabımı ve verilerimi sil'},4000);return}d._wipeOk=false;await wipeAccount();sheetClose(d);return}
   if(p==='logout'){await cloud.sb.auth.signOut();try{localStorage.removeItem('plak-name')}catch{}sheetClose(d);toast('Çıkış yapıldı')}
 });
 $('#avf').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await shrink(f,600);await putCover('me-avatar',b);await loadAvatar();if($('#me').open)openMe();toast('Profil fotoğrafı güncellendi')}catch(err){toast(err.message||'Olmadı')}});
@@ -1297,7 +1298,7 @@ render();
   catch{$('#status').textContent='Bu tarayıcı kayıt yapmaya izin vermiyor; gizli sekmede olabilirsin.';return}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-  if(!standalone&&!state.recs.length&&/iPhone|iPad|Android/i.test(navigator.userAgent))$('#status').textContent='İpucu: Paylaş menüsünden "Ana Ekrana Ekle" ile uygulama gibi açabilirsin.';
+  if(!standalone&&!NATIVE&&!state.recs.length&&/iPhone|iPad|Android/i.test(navigator.userAgent))$('#status').textContent='İpucu: Paylaş menüsünden "Ana Ekrana Ekle" ile uygulama gibi açabilirsin.';
   let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
   if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session&&!data.session.user.is_anonymous)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
   if($('#welcome').classList.contains('gone'))greet();
