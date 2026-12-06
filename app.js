@@ -368,8 +368,9 @@ async function pickId(id){
     if(tracks.length)setField('tracks',tracks.join('\n'));
     msg.textContent='Bilgiler dolduruldu. Kapak yükleniyor…';
     try{
-      const r=await fetch(CAA+encodeURIComponent(id)+'/front-500');
-      if(!r.ok)throw 0;
+      let r=await fetch(CAA+encodeURIComponent(id)+'/front-500').catch(()=>null);
+      if((!r||!r.ok)&&rg.id)r=await fetch(CAA.replace('/release/','/release-group/')+encodeURIComponent(rg.id)+'/front-500').catch(()=>null);
+      if(!r||!r.ok)throw 0;
       await setCover(await r.blob());msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
     }catch{
       if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
