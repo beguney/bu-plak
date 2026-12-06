@@ -442,7 +442,17 @@ async function photoFind2(small,opt,msg,res){
       msg.textContent=`Barkod okundu (${code}). Baskı aranıyor…`;
       const list=await byBarcode(code);
       if(list.length){if(list.length>1)showList(list.slice(1));draft.barcode=code;await pickId(list[0].id);if(list.length>1)msg.textContent+=' Aynı barkodlu başka baskılar aşağıda; seninki farklıysa dokun.';return}
-      msg.textContent=`Barkod okundu (${code}) ama kayıtlı baskı bulunamadı. Ön kapağı çekip tekrar dene ya da elle doldur.`;$('#mq').value=code;return;
+      draft.barcode=code;
+      msg.textContent=`Barkod (${code}) kayıtlarda yok. Arka kapaktaki yazılardan tanınıyor…`;
+      const ai=await aiFind(small,'back');
+      if(ai&&!ai.err&&(ai.title||ai.catno)){
+        const list=await byFields(ai).catch(()=>[]);
+        $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
+        if(list.length){showList(list.slice(1,10));await pickId(list[0].id);draft.barcode=code;msg.textContent=`Barkod kayıtlarda yoktu; ${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı. Baskın farklıysa aşağıdan seç.`;return}
+        ['artist','title','year'].forEach(k=>ai[k]&&setField(k,ai[k]));
+        msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olarak tanındı ama kayıtlı baskı yok. Bilgileri forma yazdım; ön kapağı da çekersen kapağı bulmayı denerim.`;return;
+      }
+      $('#mq').value=code;msg.textContent=`Barkod (${code}) kayıtlarda yok${ai&&ai.err?' ('+ai.err.replace(/\.$/,'')+')':''}. Şimdi ön kapağı çek, kapaktan tanıyayım.`;return;
     }
     aiErr='';
     {
