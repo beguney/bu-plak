@@ -660,7 +660,7 @@ function openAccount(mode){
     <div class="fg"><h4>Rafları</h4>${cloud.friends.length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaş eklemedin. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz.</p>'}</div>
     <button class="del" type="button" data-act="logout" style="color:var(--mute)">Çıkış yap</button><button class="del" type="button" data-act="wipe">Hesabımı ve verilerimi sil</button><p class="legal"><a href="gizlilik.html" target="_blank" rel="noopener">Gizlilik ve KVKK</a></p></div>`;
   }
-  tabOpen(f);
+  tabOpen(f);requestAnimationFrame(()=>fitMarks(f));
 }
 $('#acct').addEventListener('click',async e=>{
   const f=$('#acct');const b=e.target.closest('[data-act]');
@@ -736,9 +736,30 @@ $('#acct').addEventListener('submit',async e=>{
   }catch(err){const t=err.message||'Bir sorun oldu';if(msg)msg.textContent=t;toast(t);btn&&(btn.disabled=false)}
 });
 
+
+// make the BuPlak wordmark's INK exactly as wide as the logo mark above it (measured from the drawn glyphs, not the text box)
+let inkM=null;
+function inkMetrics(){if(inkM)return inkM;const F=200,c=document.createElement('canvas');c.width=900;c.height=300;const x=c.getContext('2d');x.font=`600 ${F}px Geist`;x.fillStyle='#000';x.textBaseline='alphabetic';
+  let px=20;const ls=-.04*F;for(const ch of 'BuPlak'){x.fillText(ch,px,220);px+=x.measureText(ch).width+ls}
+  const d=x.getImageData(0,0,c.width,c.height).data;let L=1e9,R=-1;for(let yy=0;yy<c.height;yy++)for(let xx=0;xx<c.width;xx++)if(d[(yy*c.width+xx)*4+3]>40){if(xx<L)L=xx;if(xx>R)R=xx}
+  let T=-1;for(let yy=0;yy<c.height&&T<0;yy++)for(let xx=0;xx<c.width;xx++)if(d[(yy*c.width+xx)*4+3]>110){T=yy;break}
+  const mt=x.measureText('BuPlak'),asc=mt.fontBoundingBoxAscent||F*.92,dsc=mt.fontBoundingBoxDescent||F*.24;
+  // with line-height:1 the baseline sits at half-leading + ascent from the box top
+  const base=(F-(asc+dsc))/2+asc;
+  if(R<0)return null;inkM={w:(R-L+1)/F,l:(L-20)/F,adv:(px-ls-20)/F,cap:(base-(220-T))/F};return inkM}
+async function fitMarks(root){try{await document.fonts.load('600 40px Geist')}catch{}const m=inkMetrics();if(!m)return;
+  (root||document).querySelectorAll('.lmark').forEach(sv=>{const box=sv.parentElement,t=box&&[...box.children].find(e=>e!==sv&&/^(SPAN|B|DIV)$/.test(e.tagName));if(!t||!sv.getBoundingClientRect().width)return;
+    const W=sv.getBoundingClientRect().width,fs=W/m.w;t.style.fontSize=fs.toFixed(2)+'px';t.style.letterSpacing='-.04em';t.style.fontWeight='600';t.style.whiteSpace='nowrap';t.style.display='block';t.style.lineHeight='1';
+    // place the ink exactly under the mark: shift by the left bearing, trim the trailing advance
+    t.style.width=(m.w*fs).toFixed(2)+'px';t.style.marginLeft='0';t.style.overflow='visible';t.style.textAlign='left';t.style.alignSelf=getComputedStyle(box).alignItems==='center'?'center':'flex-start';t.style.transform=`translateX(${(-m.l*fs).toFixed(2)}px)`;
+    // gap between the mark and the cap height of the wordmark = 15% of the mark's height
+    box.style.gap='0';t.style.marginTop=Math.max(0,.15*sv.getBoundingClientRect().height-m.cap*fs).toFixed(2)+'px'})}
+// left side bearing of a text's first letter, in px, so its ink can sit exactly on a guide line
+function bearing(ch,font){const F=200,c=document.createElement('canvas');c.width=400;c.height=300;const x=c.getContext('2d');x.font=font.replace(/\d+(\.\d+)?px/,F+'px');x.fillText(ch,50,220);const d=x.getImageData(0,0,400,300).data;for(let xx=0;xx<400;xx++)for(let yy=0;yy<300;yy++)if(d[(yy*400+xx)*4+3]>110)return (xx-50)/F;return 0}
 /* ---------- welcome ---------- */
 const LOGO='<svg viewBox="0 0 40 30"><g fill="currentColor"><rect x="0" y="3" width="4" height="24" opacity=".55"/><rect x="6" y="3" width="4" height="24" opacity=".75"/></g><rect x="13" y="3" width="24" height="24" fill="currentColor"/><circle cx="25" cy="15" r="6" fill="var(--bg)"/><circle cx="25" cy="15" r="2" fill="var(--accent)"/></svg>';
 function showWelcome(){
+  requestAnimationFrame(()=>fitMarks($('#welcome')));
   const w=$('#welcome');$('#wmark').innerHTML=LOGO;
   const g=cloudOn()&&(CFG.oauth||[]).includes('google');
   $('#wbtn').innerHTML=cloudOn()?`${g?`<button class="wb ghost" type="button" data-w="google">${OAUTH.google.i}<span>Google ile devam et</span></button>`:''}<div class="wrow"><button class="wb solid" type="button" data-w="up">Hesap aç</button><button class="wb ghost" type="button" data-w="in">Giriş yap</button></div><button class="wskip" type="button" data-w="skip">Hesapsız devam et<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`:`<button class="wb solid" type="button" data-w="skip">Başla</button>`;
@@ -858,7 +879,7 @@ async function openTara(keep){
   }else{
     d.innerHTML=`<div class="scroll tpage">
     <form class="tsr" id="tsr"><label>${I.mag}<input type="search" id="tq" enterkeyhint="search" placeholder="Albüm ara" autocomplete="off" aria-label="Albüm ara"></label></form>
-    <button type="button" class="vin tvin" data-t="scan" aria-label="Taramak için dokun"><div class="vdisc"><svg class="tring" viewBox="0 0 200 200"><defs><path id="tarc" d="M100,100 m-72,0 a72,72 0 1,1 144,0 a72,72 0 1,1 -144,0"/></defs><text><textPath href="#tarc">TARAMAK İÇİN DOKUN · TARAMAK İÇİN DOKUN · TARAMAK İÇİN DOKUN ·</textPath></text></svg><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></button>
+    <button type="button" class="vin tvin" data-t="scan" aria-label="Taramak için dokun"><div class="vdisc"><svg class="tring" viewBox="0 0 200 200"><defs><path id="tarc" d="M28,100 a72,72 0 0,1 144,0"/></defs><text text-anchor="middle"><textPath href="#tarc" startOffset="50%">TARAMAK İÇİN DOKUN</textPath></text></svg><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></button>
     <div class="ths"><h3>Son tarananlar</h3>${l.length?'<button type="button" data-t="all">Tümü</button>':''}</div>
     ${l.length?`<div class="trow">${l.slice(0,12).map((o,i)=>`<button type="button" class="trc" data-s="${o.id}"><span class="tdisc"><span style="animation-delay:-${(i*1.7)%9}s">${imgs[i]?`<img src="${imgs[i]}" alt="">`:''}</span><i></i></span><b>${name(o)}</b><span>${sub(o)}</span></button>`).join('')}</div>`:'<p class="tempty">Taradığın plaklar burada görünecek.</p>'}
     </div>`;
@@ -1072,7 +1093,7 @@ async function openMe(){
     <div class="me-id"><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}${since?`<p class="since">${esc(since)} tarihinden beri</p>`:''}</div>
   </div>
   <div class="stats">${stat(own.length,'Koleksiyon')}${stat(month?'+'+month:'0','Bu ay eklenen')}${stat(want.length,'İstiyorum')}${stat(artists,'Sanatçı')}</div>
-  <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${cloud.friends.length||''}</em>`):ROW('signin','Hesap aç ya da giriş yap','<em>Arkadaşlarınla paylaş</em>')}</div>
+  <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${cloud.friends.length||''}</em>`):ROW('signin','Giriş yap ya da hesap aç','')}</div>
   <div class="pg"><h4>Ayarlar</h4>
     <button type="button" class="prow" data-p="motion" role="switch" aria-checked="${motion.on}"><span>Eğince çevir</span><i class="sw"></i></button>
     ${ROW('theme','Görünüm',`<em>${isDark()?'Gece':'Gündüz'}</em>`,false)}
@@ -1136,10 +1157,10 @@ function mChip(){
 }
 function initMotion(){
   mMenu();
-  if(mPref()==='on'){
+  if(mPref()!=='off'){ // on by default (Burak's wish); only an explicit "off" keeps it off
     startMotion();
     // iOS may need the permission call again from a tap; do it silently on the first touch if no events arrive
-    if(needPerm())addEventListener('pointerdown',function once(){setTimeout(()=>{if(!motion.got)DeviceOrientationEvent.requestPermission().catch(()=>{})},0);removeEventListener('pointerdown',once)},{once:true});
+    if(needPerm())addEventListener('pointerdown',function once(){setTimeout(()=>{if(!motion.got)DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')mSet('on');else{mSet('off');stopMotion()}}).catch(()=>{})},0);removeEventListener('pointerdown',once)},{once:true});
   }else setTimeout(mChip,2500);
 }
 /* ---------- greeting ---------- */
@@ -1164,6 +1185,10 @@ async function greet(){
   const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
   const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.spl-a').textContent='Hoşgeldin,'}else l2.parentNode.remove();
   try{await Promise.race([Promise.all([document.fonts.load('600 30px Geist'),document.fonts.load('400 30px Geist')]),new Promise(r=>setTimeout(r,700))])}catch{}
+  await fitMarks(h);
+  {const sv=h.querySelector('.lmark'),W=sv?sv.getBoundingClientRect().width:78;
+   h.querySelectorAll('.spl-a,.spl-b').forEach(e=>{const cs=getComputedStyle(e);const b=bearing(e.textContent.trim()[0]||'H',`${cs.fontWeight} ${cs.fontSize} Geist`);e.style.marginLeft=(-b*parseFloat(cs.fontSize)).toFixed(2)+'px'});
+   const ln=h.querySelector('.spl-line');if(ln)ln.style.width=W+'px'}
   requestAnimationFrame(()=>h.classList.add('go'));
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);

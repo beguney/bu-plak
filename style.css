@@ -618,7 +618,7 @@ html .ni.scan svg.rec{width:24px;height:24px}
 .tvin.go .vdisc{animation-duration:2.4s}
 .tvin:active{transform:scale(.985)}
 .tvin .tring{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.tvin .tring text{font:600 8.6px Geist,system-ui,sans-serif;letter-spacing:2.6px;fill:rgba(255,255,255,.62)}
+.tvin .tring text{font:600 8.6px Geist,system-ui,sans-serif;letter-spacing:2.4px;fill:rgba(255,255,255,.62)}
 .tvin .vlab .hole{background:var(--bg)}
 @media(orientation:landscape) and (max-height:540px){.tvin{width:min(62vh,300px)}}
 @media (prefers-reduced-motion:reduce){.tvin .vdisc{animation:none}}
@@ -738,3 +738,14 @@ html .cframe.hit i,html .cframe.hit{border-color:var(--accent)}
 .spl-top span{font-size:calc(78px / 3.15);letter-spacing:-.04em}
 @media (orientation:landscape) and (max-height:540px){.welcome .wtop .hname,.spl-top span{font-size:calc(60px / 3.15)}}
 .spl-top{gap:0}.spl-top span{line-height:1}
+/* iOS 26+/27 home-screen apps blur a band below the status bar (WebKit bug 301994).
+   Keep every top control below that band in portrait standalone mode. */
+@media (display-mode:standalone) and (orientation:portrait){
+  :root{--tb:max(calc(env(safe-area-inset-top) + 34px),92px)}
+  .app{padding-top:var(--tb)}
+  dialog.sheet{padding-top:var(--tb)}
+  .welcome{padding-top:calc(var(--tb) + 6px)}
+  .ctop{padding-top:calc(var(--tb) + 4px)}
+  .spl-top{top:calc(var(--tb) + 10px)}
+}
+.vin.evin{width:min(46vw,190px,24vh)}
