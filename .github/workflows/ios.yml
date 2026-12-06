@@ -44,6 +44,8 @@ jobs:
           pb NSMotionUsageDescription string "Telefonu eğince plakların dönmesi için."
           pb ITSAppUsesNonExemptEncryption bool false
           pb CFBundleDisplayName string BuPlak
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" $P 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLName string buplak" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string buplak" $P
           /usr/libexec/PlistBuddy -c "Set :UISupportedInterfaceOrientations:0 UIInterfaceOrientationPortrait" $P || true
           ICON=$(ls App/Assets.xcassets/AppIcon.appiconset/*.png | head -1)
           sips -s format jpeg -z 1024 1024 "$GITHUB_WORKSPACE/icon-512-v5.png" --out $RUNNER_TEMP/i.jpg

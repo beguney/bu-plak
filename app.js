@@ -708,7 +708,17 @@ function closeFriendShelf(){state.friend=null;render()}
 /* account sheet */
 const OAUTH={google:{t:'Google ile devam et',i:'<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>'},};
 function oauthBtns(){const ps=(CFG.oauth||[]).filter(p=>OAUTH[p]);if(!ps.length)return'';return`<div class="oauth">${ps.map(p=>`<button type="button" class="obtn ${p}" data-oauth="${p}">${OAUTH[p].i}<span>${OAUTH[p].t}</span></button>`).join('')}<div class="or"><span>ya da e-postayla</span></div></div>`}
-async function oauth(p){try{const {error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)throw error}catch(e){const m=$('#amsg');if(m)m.textContent='Giriş başlatılamadı: '+(e.message||e)}}
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform()),capP=n=>NATIVE&&CAP.Plugins&&CAP.Plugins[n];
+// inside the iPhone app Google refuses embedded sign-in: open it in Safari's secure sheet and come back via buplak://auth
+if(capP('App'))capP('App').addListener('appUrlOpen',async({url})=>{
+  if(!url||!url.startsWith('buplak://auth'))return;try{capP('Browser')&&capP('Browser').close()}catch{}
+  const q=new URLSearchParams((url.split('#')[1]||'')+'&'+((url.split('?')[1]||'').split('#')[0]));
+  try{if(q.get('access_token'))await cloud.sb.auth.setSession({access_token:q.get('access_token'),refresh_token:q.get('refresh_token')});
+    else if(q.get('code'))await cloud.sb.auth.exchangeCodeForSession(q.get('code'));
+    else if(q.get('error_description'))toast(q.get('error_description'))}catch(e){toast('Giriş tamamlanamadı: '+(e.message||e))}});
+async function oauth(p){try{
+  if(capP('Browser')){const {data,error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:'buplak://auth',skipBrowserRedirect:true}});if(error)throw error;await capP('Browser').open({url:data.url,presentationStyle:'popover'});return}
+  const {error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)throw error}catch(e){const m=$('#amsg');if(m)m.textContent='Giriş başlatılamadı: '+(e.message||e)}}
 const ACCLOGO='<div class="acc-logo"><svg class="lmark al" viewBox="88 148 336 216" aria-hidden="true"><rect class="b1" x="88" y="148" width="25.5" height="216"/><rect class="b2" x="125" y="148" width="26" height="216"/><rect class="b3" x="162" y="148" width="26" height="216"/><rect class="sq" x="208" y="148" width="215.5" height="216"/><circle class="ho" cx="315" cy="256" r="62"/><circle class="dt" cx="315" cy="256" r="25.7"/></svg><b>BuPlak</b></div>';
 function openAccount(mode){
   const f=$('#acct');

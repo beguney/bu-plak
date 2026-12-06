@@ -2,7 +2,7 @@ name: Veritabanı kurulumunu uygula
 on:
   push:
     branches: [main]
-    paths: ['supabase/schema.sql', '.github/workflows/db.yml']
+    paths: ['supabase/schema.sql', 'supabase/auth-redirects.txt', '.github/workflows/db.yml']
 jobs:
   db:
     runs-on: ubuntu-latest
@@ -23,3 +23,13 @@ jobs:
       - name: Sonraki durum
         run: |
           echo "select table_name, grantee, string_agg(privilege_type, ',') from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') group by 1,2 order by 1,2;" | jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo
+      - name: Giriş yönlendirme adresleri
+        run: |
+          A="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
+          CUR=$(curl -sS --fail-with-body "$A" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.uri_allow_list // ""')
+          echo "Önceki: $CUR"
+          NEW="$CUR"
+          while read -r u; do [ -z "$u" ] && continue; case ",$NEW," in *",$u,"*) ;; *) NEW="${NEW:+$NEW,}$u";; esac; done < supabase/auth-redirects.txt
+          if [ "$NEW" != "$CUR" ]; then
+            jq -n --arg v "$NEW" '{uri_allow_list:$v}' | curl -sS --fail-with-body -X PATCH "$A" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq -r '.uri_allow_list'
+          else echo "Değişiklik yok"; fi
