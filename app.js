@@ -1382,7 +1382,7 @@ async function greetName(){
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
-  h.innerHTML='<div class="spl-spot"></div><div class="spl-top"><svg class="lmark spl-mark dk" viewBox="88 148 336 216" aria-hidden="true"><rect class="b1" x="88" y="148" width="25.5" height="216"/><rect class="b2" x="125" y="148" width="26" height="216"/><rect class="b3" x="162" y="148" width="26" height="216"/><rect class="sq" x="208" y="148" width="215.5" height="216"/><circle class="ho" cx="315" cy="256" r="62"/><circle class="dt" cx="315" cy="256" r="25.7"/></svg><span>BuPlak</span></div><div class="spl-hi"><span class="spl-l"><span class="spl-a">Hoşgeldin</span></span><span class="spl-l"><b class="spl-b l2"></b></span><i class="spl-line"></i></div><div class="vin spl-vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="spl-vig"></div><div class="spl-grain"></div>';
+  h.innerHTML='<div class="cloud"><i></i><i></i><i></i></div><div class="spl-spot"></div><div class="spl-top"><svg class="lmark spl-mark dk" viewBox="88 148 336 216" aria-hidden="true"><rect class="b1" x="88" y="148" width="25.5" height="216"/><rect class="b2" x="125" y="148" width="26" height="216"/><rect class="b3" x="162" y="148" width="26" height="216"/><rect class="sq" x="208" y="148" width="215.5" height="216"/><circle class="ho" cx="315" cy="256" r="62"/><circle class="dt" cx="315" cy="256" r="25.7"/></svg><span>BuPlak</span></div><div class="spl-hi"><span class="spl-l"><span class="spl-a">Hoşgeldin</span></span><span class="spl-l"><b class="spl-b l2"></b></span><i class="spl-line"></i></div><div class="vin spl-vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="spl-vig"></div><div class="spl-grain"></div>';
   document.body.appendChild(h);
   unboot();
   let cn='';try{cn=localStorage.getItem('plak-name')||''}catch{}
@@ -1397,7 +1397,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=122;
+const APPV=123;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
