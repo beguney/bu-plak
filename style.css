@@ -906,22 +906,6 @@ html,body{touch-action:manipulation}
 .sll2.l{transform:rotateY(-90deg) translateZ(calc(var(--cw) / 2));transform-origin:50% 50%}
 .sll2.r{transform:rotateY(90deg) translateZ(calc(var(--cw) / 2))}
 .sl.on .sll2{opacity:0}
-/* Detail header: the record is out of its sleeve on a plain platter, cover printed on the label, thin tonearm, sleeve small in the corner */
-.pzw{position:relative;width:min(300px,78vw);aspect-ratio:1.12;margin:4px auto 0}
-.pzp{position:absolute;left:4%;top:4%;width:84%;aspect-ratio:1;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,transparent)}
-.pzr{position:absolute;left:7%;top:7%;width:78%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#151515 0 1.3px,#0b0b0b 1.3px 2.6px);animation:vspin 14s linear infinite}
-.pzr::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent,rgba(255,255,255,.07) 7%,transparent 15% 50%,rgba(255,255,255,.05) 57%,transparent 65%)}
-.pzl{position:absolute;inset:32%;border-radius:50%;overflow:hidden;background:var(--lab,#333)}
-.pzl .cov,.pzl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;box-shadow:none;border-radius:0}
-.pzl .cov img{object-fit:cover}
-.pzh{position:absolute;left:50%;top:50%;width:3.2%;aspect-ratio:1;border-radius:50%;background:var(--bg);transform:translate(-50%,-50%)}
-.pza{position:absolute;right:0;top:0;width:19%;height:auto;overflow:visible;pointer-events:none}
-.pza circle{fill:var(--bg);stroke:var(--mute);stroke-width:1.5}
-.pza path{fill:none;stroke:var(--mute);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.pza rect{fill:var(--mute)}
-.pzm{position:absolute;left:0;bottom:0;width:30%}
-.pzm .cov{box-shadow:0 1px 1px rgba(0,0,0,.1),0 10px 22px -10px var(--shadow)}
-@media (prefers-reduced-motion:reduce){.pzr{animation:none}}
 /* tabs: plain words, thin blue line under the chosen one */
 .dt .pills{gap:0;border-bottom:1px solid var(--line)}
 .dt .pills button,.dt .pills button[aria-selected=true]{height:44px;border-radius:0;background:none;color:var(--mute);font-weight:500;box-shadow:none}
