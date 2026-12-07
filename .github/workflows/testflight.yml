@@ -1,0 +1,29 @@
+name: TestFlight dış test
+on:
+  workflow_dispatch:
+    inputs:
+      adim: { description: 'durum | bilgi | grup | gonder | link | hepsi', default: durum }
+      build: { description: 'Build numarası (boş = en yeni)', default: '' }
+  push:
+    branches: [main]
+    paths: ['.github/testflight-adim.txt']
+jobs:
+  tf:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      IOS_BUNDLE_ID: ${{ secrets.IOS_BUNDLE_ID }}
+      BETA_FIRST: ${{ secrets.BETA_FIRST }}
+      BETA_LAST: ${{ secrets.BETA_LAST }}
+      BETA_PHONE: ${{ secrets.BETA_PHONE }}
+      BETA_EMAIL: ${{ secrets.BETA_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Adım
+        run: |
+          A="${{ github.event.inputs.adim }}"; B="${{ github.event.inputs.build }}"
+          if [ -z "$A" ]; then read A B < .github/testflight-adim.txt; fi
+          echo "ADIM=$A" >> $GITHUB_ENV; echo "BUILD_NO=$B" >> $GITHUB_ENV; echo "adım=$A build=$B"
+      - run: pip -q install pyjwt cryptography && python3 .github/scripts/testflight.py
