@@ -917,3 +917,5 @@ html,body{touch-action:manipulation}
 .pbtn,.obtn,.fb,.sp-n,.tmore,.del,.fbt,.tclr,.lbtn{border-radius:12px}
 .tsplit .tplay{border-radius:12px 0 0 12px}
 .tsplit .tpick{border-radius:0 12px 12px 0}
+.tagl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 0;white-space:nowrap}
+.tagl span{min-width:0;overflow:hidden;text-overflow:ellipsis}
