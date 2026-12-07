@@ -933,3 +933,10 @@ dialog[open] .disc{transform:translateX(60%)}
 .dt .dart{width:min(200px,50vw);margin-right:calc(min(200px,50vw) * .74)}
 dialog[open] .dart .isl{transform:translateX(34%)}
 dialog[open] .disc{transform:translateX(76%)}
+/* pull-out on open, then the record turns slowly (label turns, light on the vinyl stays still) */
+@keyframes pullr{from{transform:translateX(0)}to{transform:translateX(76%)}}
+@keyframes pulls{from{transform:translateX(0)}to{transform:translateX(34%)}}
+dialog[open] .dart .disc{transition:none;animation:pullr 1.2s var(--ease) .3s both}
+dialog[open] .dart .isl{transition:none;animation:pulls 1s var(--ease) .2s both}
+.dart .disc::after{animation:vspin 12s linear 1.5s infinite}
+@media (prefers-reduced-motion:reduce){dialog[open] .dart .disc,dialog[open] .dart .isl{animation-duration:.01s}.dart .disc::after{animation:none}}
