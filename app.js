@@ -1384,7 +1384,9 @@ async function greet(){
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
   h.innerHTML='<div class="spl-spot"></div><div class="spl-top"><svg class="lmark spl-mark dk" viewBox="88 148 336 216" aria-hidden="true"><rect class="b1" x="88" y="148" width="25.5" height="216"/><rect class="b2" x="125" y="148" width="26" height="216"/><rect class="b3" x="162" y="148" width="26" height="216"/><rect class="sq" x="208" y="148" width="215.5" height="216"/><circle class="ho" cx="315" cy="256" r="62"/><circle class="dt" cx="315" cy="256" r="25.7"/></svg><span>BuPlak</span></div><div class="spl-hi"><span class="spl-l"><span class="spl-a">Hoşgeldin</span></span><span class="spl-l"><b class="spl-b l2"></b></span><i class="spl-line"></i></div><div class="vin spl-vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="spl-vig"></div><div class="spl-grain"></div>';
   document.body.appendChild(h);
-  const n=await Promise.race([greetName(),new Promise(r=>setTimeout(()=>r(''),900))]);
+  unboot();
+  let cn='';try{cn=localStorage.getItem('plak-name')||''}catch{}
+  const gp=greetName();const n=cn||await Promise.race([gp,new Promise(r=>setTimeout(()=>r(''),1500))]);
   const l2=h.querySelector('.l2');if(n){l2.textContent=n;h.querySelector('.spl-a').textContent='Hoşgeldin,'}else l2.parentNode.remove();
   try{await Promise.race([Promise.all([document.fonts.load('600 30px Geist'),document.fonts.load('400 30px Geist')]),new Promise(r=>setTimeout(r,700))])}catch{}
   await fitMarks(h);
@@ -1395,21 +1397,26 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
+const APPV=122;
+function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
-render();
+// nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
+const unboot=()=>{const b=document.getElementById('boot');if(b){b.style.opacity='0';setTimeout(()=>b.remove(),300)}};setTimeout(unboot,5000);
 (async()=>{
   try{idb=await openDB();await load();initCloud()}
-  catch{$('#status').textContent='Bu tarayıcı kayıt yapmaya izin vermiyor; gizli sekmede olabilirsin.';return}
+  catch{render();unboot();$('#status').textContent='Bu tarayıcı kayıt yapmaya izin vermiyor; gizli sekmede olabilirsin.';return}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   if(!standalone&&!NATIVE&&!state.recs.length&&/iPhone|iPad|Android/i.test(navigator.userAgent))$('#status').textContent='İpucu: Paylaş menüsünden "Ana Ekrana Ekle" ile uygulama gibi açabilirsin.';
   let welcomed=false;try{welcomed=!!localStorage.getItem('plak-welcomed')}catch{}
   if(!welcomed){let signed=false;if(cloud.sb){try{const {data}=await cloud.sb.auth.getSession();signed=!!(data&&data.session&&!data.session.user.is_anonymous)}catch{}}if(!signed&&!state.recs.length)showWelcome();else{try{localStorage.setItem('plak-welcomed','1')}catch{}}}
-  if($('#welcome').classList.contains('gone'))greet();
+  // a newer version is out: reload now, before the opening plays, instead of halfway through it
+  if(await Promise.race([vnew(),new Promise(r=>setTimeout(()=>r(false),800))]))return;
+  if($('#welcome').classList.contains('gone'))greet();else unboot();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=121,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const vchk=vnew;
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
