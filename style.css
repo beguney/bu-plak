@@ -1017,3 +1017,9 @@ dialog[open] .dart .isl{transition:none;transform:none}
 @media (prefers-color-scheme:light){:root:not([data-theme]) #det .ttl p{color:rgba(18,17,16,.72)}}
 :root[data-theme=dark] #det .ttl p{color:rgba(239,236,231,.82)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) #det .ttl p{color:rgba(239,236,231,.82)}}
+/* landscape phone: the Kasa stack fits between the letter bar and the caption; grid shows more, smaller covers */
+@media(orientation:landscape) and (max-height:540px){
+  .dig,.abc+.heroc .dig{--cw:clamp(90px,calc(32vh - 6px),200px);margin-top:16px}
+  .abc{justify-content:safe center;padding-top:2px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:20px 16px}
+}
