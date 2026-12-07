@@ -1399,11 +1399,25 @@ async function greetName(){
   }catch{}}
   return n;
 }
+/* opening cloud: same soft blobs as before, painted on a canvas so the colour itself can be grainy (speckled edges, no grey haze) */
+function cloudGrain(el){
+  if(!el)return;const bw=el.clientWidth,bh=el.clientHeight;if(!bw||!bh)return;
+  const k=Math.min(3,devicePixelRatio||1),cv=document.createElement('canvas');cv.width=Math.round(bw*k);cv.height=Math.round(bh*k);
+  const W=cv.width,H=cv.height,x=cv.getContext('2d'),bl=50*k;
+  [[.30,.20,.46,.40,'10,132,255',.55],[.44,.38,.40,.34,'59,63,216',.5],[.26,.46,.30,.28,'94,200,255',.35]].forEach(([l,t,w,hh,c,a])=>{
+    const cx=(l+w/2)*W,cy=(t+hh/2)*H,rx=w*W/2+bl,ry=hh*H/2+bl;x.save();x.translate(cx,cy);x.scale(1,ry/rx);
+    const g=x.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,`rgba(${c},${a})`);g.addColorStop(.45,`rgba(${c},${a*.8})`);g.addColorStop(1,`rgba(${c},0)`);
+    x.fillStyle=g;x.fillRect(-rx,-rx,2*rx,2*rx);x.restore()});
+  const im=x.getImageData(0,0,W,H),d=im.data;
+  for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;if(!a)continue;const m=Math.min(a,1-a)*2;d[i+3]=Math.max(0,Math.min(1,a*1.15+(Math.random()-.5)*1.5*m))*255}
+  x.putImageData(im,0,0);el.innerHTML='';el.appendChild(cv);el.classList.add('gr');
+}
 async function greet(){
   if(greeted)return;greeted=true;
   const h=document.createElement('div');h.className='hello';h.setAttribute('role','status');
   h.innerHTML='<div class="cloud"><i></i><i></i><i></i></div><svg class="ctail" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A84FF"/><stop offset=".4" stop-color="#2f3fd6"/><stop offset=".62" stop-color="#8a3fc8"/><stop offset=".8" stop-color="#ff6a3d"/><stop offset="1" stop-color="#ffb04a"/></linearGradient><filter id="hgr" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceGraphic" stdDeviation="20" result="b"/><feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="3" result="n"/><feDisplacementMap in="b" in2="n" scale="54" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#hgr)"><path d="M200 330 C 320 360, 330 450, 300 520 S 360 640, 470 620" fill="none" stroke="url(#hrg)" stroke-width="60" stroke-linecap="round"/></g></svg><div class="spl-spot"></div><div class="spl-top"><svg class="lmark spl-mark dk" viewBox="88 148 336 216" aria-hidden="true"><rect class="b1" x="88" y="148" width="25.5" height="216"/><rect class="b2" x="125" y="148" width="26" height="216"/><rect class="b3" x="162" y="148" width="26" height="216"/><rect class="sq" x="208" y="148" width="215.5" height="216"/><circle class="ho" cx="315" cy="256" r="62"/><circle class="dt" cx="315" cy="256" r="25.7"/></svg><span>BuPlak</span></div><div class="spl-hi"><span class="spl-l"><span class="spl-a">Hoşgeldin</span></span><span class="spl-l"><b class="spl-b l2"></b></span><i class="spl-line"></i></div><div class="vin spl-vin"><div class="vdisc"><div class="vlab"><i class="hole"></i></div></div><div class="sheen"></div></div><div class="spl-vig"></div><div class="spl-grain"></div>';
   document.body.appendChild(h);
+  try{cloudGrain(h.querySelector('.cloud'))}catch{}
   unboot();
   let cn='';try{cn=localStorage.getItem('plak-name')||''}catch{}
   const gp=greetName();const n=cn||await Promise.race([gp,new Promise(r=>setTimeout(()=>r(''),1500))]);
