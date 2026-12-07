@@ -919,3 +919,17 @@ html,body{touch-action:manipulation}
 .tsplit .tpick{border-radius:0 12px 12px 0}
 .tagl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 0;white-space:nowrap}
 .tagl span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* detail header: white paper inner sleeve between cover and record; record slides out once, no spin; label = small cover */
+.dart .isl{position:absolute;top:2%;left:0;width:96%;aspect-ratio:1;background:#f3f1ec;border-radius:2px;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 10px 24px -14px rgba(0,0,0,.45);transition:transform .9s var(--ease) .15s;z-index:1}
+.dart .disc{z-index:1}
+.dart .isl+.cov,.dart .cov{z-index:3}
+.dart .disc{z-index:2}
+dialog[open] .dart .isl{transform:translateX(14%)}
+dialog[open] .disc{transform:translateX(34%)}
+.disc.img::after{background:radial-gradient(circle,var(--bg) 0 5%,transparent 5.6%),var(--labimg) center/cover!important;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.dt .dart{width:min(220px,54vw);margin-right:calc(min(220px,54vw) * .6)}
+dialog[open] .dart .isl{transform:translateX(26%)}
+dialog[open] .disc{transform:translateX(60%)}
+.dt .dart{width:min(200px,50vw);margin-right:calc(min(200px,50vw) * .74)}
+dialog[open] .dart .isl{transform:translateX(34%)}
+dialog[open] .disc{transform:translateX(76%)}

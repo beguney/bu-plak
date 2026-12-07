@@ -308,7 +308,7 @@ function openDet(id){
   const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
   <div class="scroll"><div class="dt">
-   <div class="hero"><div class="dart" style="--lab:${esc(spineColors(r)[0])}"><div class="disc"></div>${cover(r)}</div></div>
+   <div class="hero"><div class="dart" style="--lab:${esc(spineColors(r)[0])}">${(()=>{const cu=urls.get(r.id)||(r.coverUrl&&/^https:\/\//.test(r.coverUrl)?r.coverUrl:'');return `<div class="disc${cu?' img':''}"${cu?` style="--labimg:url('${esc(cu)}')"`:''}></div>`})()}<div class="isl"></div>${cover(r)}</div></div>
    <div class="info">
     <div class="ttl"><h2>${esc(r.title)}</h2><p>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</p></div>
     ${r.want&&!ro?`<div class="listen ow"><button type="button" class="lbtn own" data-act="own" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Aldım, koleksiyona ekle</span></button></div>`:''}
@@ -1391,7 +1391,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=115,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=116,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
