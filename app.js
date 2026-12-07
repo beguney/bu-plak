@@ -297,13 +297,19 @@ async function enrich(d,r){
   const st=d.querySelector('.story');
   if(wk&&st){st.classList.remove('open');st.innerHTML=`<h3>Albüm hikayesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false;fitClamp(st.querySelector('p'),st)}
 }
-// swipe left/right on the detail page: next / previous record in the shelf's current order
-{let sx=0,sy=0,st=0;const D=()=>$('#det');
-  document.addEventListener('touchstart',e=>{const d=D();if(!d||!d.open||!d.contains(e.target)||e.touches.length>1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now()},{passive:true});
-  document.addEventListener('touchend',e=>{const d=D();if(!st||!d||!d.open)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy,dt=Date.now()-st;st=0;
-    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||dt>700||e.target.closest('input,textarea,.tsvc,.kv.tk'))return;
-    const id=d.dataset.id,l=filtered(),i=l.findIndex(x=>x.id===id);if(i<0)return;const n=l[i+(dx<0?1:-1)];if(!n){d.classList.add('edge');setTimeout(()=>d.classList.remove('edge'),300);return}
-    openDet(n.id);d.classList.remove('swl','swr');void d.offsetWidth;d.classList.add(dx<0?'swl':'swr');const sc=d.querySelector('.scroll');if(sc)sc.scrollTop=0},{passive:true});
+// swipe left/right on the detail page: the page follows the finger, then the next / previous record slides in
+{let sx=0,sy=0,st=0,lock=0,dx=0;const D=()=>$('#det'),W=()=>innerWidth;
+  const setX=(d,x,o)=>{d.style.setProperty('--sx',x+'px');d.style.setProperty('--so',o)};
+  document.addEventListener('touchstart',e=>{const d=D();if(!d||!d.open||!d.contains(e.target)||e.touches.length>1||e.target.closest('input,textarea,.tsvc'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();lock=0;dx=0},{passive:true});
+  document.addEventListener('touchmove',e=>{const d=D();if(!st||!d)return;const t=e.touches[0];dx=t.clientX-sx;const dy=t.clientY-sy;
+    if(!lock){if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.3)lock=1;else if(Math.abs(dy)>12){st=0;return}else return;d.classList.add('drag','mv')}
+    e.preventDefault();setX(d,dx*.9,Math.max(.3,1-Math.abs(dx)/W()))},{passive:false});
+  document.addEventListener('touchend',()=>{const d=D();if(!st||!d)return;st=0;if(!lock)return;d.classList.remove('drag');
+    const l=filtered(),i=l.findIndex(x=>x.id===d.dataset.id),n=i<0?null:l[i+(dx<0?1:-1)];
+    if(Math.abs(dx)<W()*.22||!n){d.classList.add('snap');setX(d,0,1);setTimeout(()=>d.classList.remove('snap','mv'),260);return}
+    d.classList.add('snap');setX(d,dx<0?-W():W(),0);
+    setTimeout(()=>{d.classList.remove('snap');setX(d,dx<0?W()*.6:-W()*.6,0);openDet(n.id);const sc=d.querySelector('.scroll');if(sc)sc.scrollTop=0;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{d.classList.add('snap');setX(d,0,1);setTimeout(()=>d.classList.remove('snap','mv'),300)}))},200)},{passive:true});
 }
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
@@ -1399,7 +1405,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=118,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=119,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
