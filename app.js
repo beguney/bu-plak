@@ -320,19 +320,27 @@ async function enrich(d,r){
 }
 /* detail: soft grainy ribbon behind the cover, in the cover's own colours; it starts under the status bar and scrolls away with the page */
 function ribCols(img){
-  const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(img,0,0,32,32);const d=x.getImageData(0,0,32,32).data;
-  // bucket by hue; dark or washed-out pixels only count as neutrals, so a dark cover area never becomes the flow colour
-  const bins={};for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;let h=0;
-   if(mx!==mn){h=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);h=(h*60+360)%360}
-   const col=sat>=.22&&mx>=70,key=col?'h'+Math.round(h/24):'n',w=col?sat*(mx/255)+.05:.02,B=bins[key]||(bins[key]={w:0,r:0,g:0,b:0,n:0});B.w+=w;B.n++;B.r+=r*w;B.g+=g*w;B.b+=b*w}
-  const hues=Object.entries(bins).filter(([k,B])=>k!=='n'&&B.n>=6).map(e=>e[1]).sort((a,b)=>b.w-a.w);
-  const src=hues.length?hues:[bins.n].filter(Boolean);
-  const top=src.slice(0,3).map(B=>vivid([B.r/B.w,B.g/B.w,B.b/B.w],!hues.length));
-  while(top.length&&top.length<3)top.push(top[top.length-1]);return top}
-/* lift a colour into a luminous range: never near-black, never paper-white; neutrals stay soft grey */
-function vivid([r,g,b],neutral){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;
+  const N=48,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,N,N);const d=x.getImageData(0,0,N,N).data;
+  // three tiers per hue: vivid pixels set the colour; if a cover has almost none, its softer tints do (a pale blue sky stays blue, never white); grey only for a truly black-and-white cover
+  const T=[{},{}],P=N*N;let nr=0,ng=0,nb=0,nn=0;
+  for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;
+   if(mx<28||(mn>235&&sat<.06)){continue}
+   let h=0;if(mx!==mn){h=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);h=(h*60+360)%360}
+   const t=sat>=.22&&mx>=60?0:sat>=.07&&mx>=40?1:-1;
+   if(t<0){nr+=r;ng+=g;nb+=b;nn++;continue}
+   const key=Math.round(h/20)%18,w=Math.pow(sat,1.3)*(.35+mx/255),B=T[t][key]||(T[t][key]={w:0,r:0,g:0,b:0,n:0,h:key});B.w+=w;B.n++;B.r+=r*w;B.g+=g*w;B.b+=b*w}
+  const pick=(bins,min)=>Object.values(bins).filter(B=>B.n>=min).sort((a,b)=>b.w-a.w);
+  let hues=pick(T[0],Math.max(5,P*.004)),soft=false;
+  if(hues.reduce((s,B)=>s+B.n,0)<P*.012){const m=pick(T[1],P*.02);if(m.length){hues=m;soft=true}else if(!hues.length)hues=pick(T[0],3)}
+  // neighbouring hue bins are the same colour: keep the strongest of each family so the strands differ
+  const out=[];for(const B of hues){if(out.some(o=>Math.min(Math.abs(o.h-B.h),18-Math.abs(o.h-B.h))<=1&&out.length<2))continue;out.push(B);if(out.length===3)break}
+  let top=out.map(B=>vivid([B.r/B.w,B.g/B.w,B.b/B.w],soft?1:0));
+  if(!top.length){top=[vivid(nn?[nr/nn,ng/nn,nb/nn]:[128,128,128],2)]}
+  while(top.length<3)top.push(top[top.length-1]);return top}
+/* lift a colour into a luminous range: never near-black, never paper-white. mode 0 vivid, 1 soft tint (pushed to a clear hue), 2 black-and-white cover (calm mid grey) */
+function vivid([r,g,b],mode){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;
   if(mx!==mn){const dd=mx-mn;s=l>.5?dd/(2-mx-mn):dd/(mx+mn);h=mx===r?(g-b)/dd+(g<b?6:0):mx===g?(b-r)/dd+2:(r-g)/dd+4;h*=60}
-  const L=Math.min(.66,Math.max(.52,l)),S=neutral?Math.min(s,.12):Math.max(.5,Math.min(.85,s*1.15));
+  const L=mode===2?.5:Math.min(.6,Math.max(.46,l)),S=mode===2?Math.min(s,.1):mode===1?Math.max(.45,Math.min(.7,s*1.6)):Math.max(.55,Math.min(.88,s*1.15));
   return hslRgb(`hsl(${h.toFixed(0)} ${(S*100).toFixed(0)}% ${(L*100).toFixed(0)}%)`)}
 /* fine grain inside the colour only: solid core stays smooth, the fading edge breaks into clean dots of the same colour (no grey haze) */
 function grainify(x,W,H,core){
@@ -383,7 +391,7 @@ function detRib(d,r){
     try{flowPaint(cv,cols.map(c=>isDark()?lit(c,.12):deep(c)),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
   const img=d.querySelector('.dart img');
   // fallback: the record's stored cover tint if it is rgb, else a calm hue from the title (never a dark hsl parsed as rgb)
-  const fall=()=>{const t=String(r.color||'');if(/^rgb/i.test(t)){draw([t,t,t]);return}
+  const fall=()=>{const t=String(r.color||'');if(/^rgb/i.test(t)){const v=t.match(/\d+/g).slice(0,3).map(Number),mx=Math.max(...v),q=mx?(mx-Math.min(...v))/mx:0,c=vivid(v,q>=.22?0:q>=.07?1:2);draw([c,c,c]);return}
     const h=hash((r.artist||'')+(r.title||''))%360,hc=(H,S,L)=>{S/=100;L/=100;const f=n=>{const k=(n+H/30)%12,a=S*Math.min(L,1-L);return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1))))};return `rgb(${f(0)},${f(8)},${f(4)})`};
     draw([hc(h,60,52),hc((h+40)%360,55,48),hc((h+300)%360,50,55)])};
   if(!img){fall();return}
