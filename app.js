@@ -323,6 +323,8 @@ function ribCols(img){
   const N=48,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,N,N);const d=x.getImageData(0,0,N,N).data;
   // three tiers per hue: vivid pixels set the colour; if a cover has almost none, its softer tints do (a pale blue sky stays blue, never white); grey only for a truly black-and-white cover
   const T=[{},{}],P=N*N;let nr=0,ng=0,nb=0,nn=0;
+  // an image that wasn't decoded yet reads back as empty pixels on iPhone; that used to come out as plain grey/white, so treat it as a failed read
+  {let op=0;for(let k=3;k<d.length;k+=4)if(d[k]>200)op++;if(op<P*.3)throw new Error('blank')}
   for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;
    if(mx<28||(mn>235&&sat<.06)){continue}
    let h=0;if(mx!==mn){h=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);h=(h*60+360)%360}
@@ -333,7 +335,9 @@ function ribCols(img){
   let hues=pick(T[0],Math.max(5,P*.004)),soft=false;
   if(hues.reduce((s,B)=>s+B.n,0)<P*.012){const m=pick(T[1],P*.02);if(m.length){hues=m;soft=true}else if(!hues.length)hues=pick(T[0],3)}
   // neighbouring hue bins are the same colour: keep the strongest of each family so the strands differ
-  const out=[];for(const B of hues){if(out.some(o=>Math.min(Math.abs(o.h-B.h),18-Math.abs(o.h-B.h))<=1&&out.length<2))continue;out.push(B);if(out.length===3)break}
+  // only colours with real presence on the cover (at least 12% of the strongest); prefer different colour families, then fill with near tones
+  const strong=hues.filter(B=>B.w>=(hues[0]?hues[0].w:0)*.12),near=(a,b)=>Math.min(Math.abs(a.h-b.h),18-Math.abs(a.h-b.h))<=1;
+  const out=[];for(const B of strong)if(out.length<3&&!out.some(o=>near(o,B)))out.push(B);for(const B of strong)if(out.length<3&&!out.includes(B))out.push(B);
   let top=out.map(B=>vivid([B.r/B.w,B.g/B.w,B.b/B.w],soft?1:0));
   if(!top.length){top=[vivid(nn?[nr/nn,ng/nn,nb/nn]:[128,128,128],2)]}
   while(top.length<3)top.push(top[top.length-1]);return top}
@@ -379,6 +383,18 @@ function flowPaint(cv,cols,seed,dark){
   }
   grainify(x,W,H,.42);
 }
+/* read a cover's palette reliably: fetch the bytes and decode them ourselves (no lazy/async-decode blanks, no tainted canvas),
+   then the on-page image after decode(), then a CORS copy. Cached per address. */
+const PAL=new Map();
+async function coverPal(img){
+  const src=img&&(img.currentSrc||img.src||img.getAttribute('src'));if(!src)return null;if(PAL.has(src))return PAL.get(src);
+  const tmo=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+  const tries=[
+    async()=>{if(typeof createImageBitmap!=='function')throw 0;const res=await fetch(src,/^blob:|^data:/.test(src)?{}:{mode:'cors',credentials:'omit'});if(!res.ok)throw 0;const bm=await createImageBitmap(await res.blob());try{return ribCols(bm)}finally{bm.close&&bm.close()}},
+    async()=>{if(!img.complete||!img.naturalWidth)await new Promise((ok,no)=>{img.addEventListener('load',ok,{once:true});img.addEventListener('error',no,{once:true})});try{await img.decode()}catch{}return ribCols(img)},
+    async()=>{if(!/^https?:/i.test(src))throw 0;const im=new Image();im.crossOrigin='anonymous';im.src=src+(src.includes('?')?'&':'?')+'rib=1';await im.decode();return ribCols(im)}];
+  for(const t of tries){try{const c=await tmo(t(),6000);if(c&&c.length){PAL.set(src,c);return c}}catch{}}
+  return null}
 function detRib(d,r){
   d.querySelector('.drib')?.remove();
   const w=document.createElement('div');w.className='drib';w.setAttribute('aria-hidden','true');d.prepend(w);
@@ -395,13 +411,7 @@ function detRib(d,r){
     const h=hash((r.artist||'')+(r.title||''))%360,hc=(H,S,L)=>{S/=100;L/=100;const f=n=>{const k=(n+H/30)%12,a=S*Math.min(L,1-L);return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1))))};return `rgb(${f(0)},${f(8)},${f(4)})`};
     draw([hc(h,60,52),hc((h+40)%360,55,48),hc((h+300)%360,50,55)])};
   if(!img){fall();return}
-  const src=img.currentSrc||img.src;
-  // a cover from another site can't be read by a canvas unless it is fetched with CORS: try a CORS copy before giving up
-  const viaCors=()=>{if(!/^https?:/i.test(src)){fall();return}const im=new Image();im.crossOrigin='anonymous';
-    im.onload=()=>{try{const c=ribCols(im);c.length?draw(c):fall()}catch{fall()}};im.onerror=fall;
-    im.src=src+(src.includes('?')?'&':'?')+'rib=1'};
-  const go=()=>{try{const c=ribCols(img);c.length?draw(c):fall()}catch{viaCors()}};
-  if(img.complete&&img.naturalWidth)go();else{img.addEventListener('load',go,{once:true});img.addEventListener('error',fall,{once:true})}
+  coverPal(img).then(c=>c?draw(c):fall())
 }
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
@@ -1352,10 +1362,7 @@ function flowInto(box,r,img){
     try{flowPaint(cv,cols.map(lit),hash(String(r.id))||7)}catch{}};
   const fall=()=>{const h=hash((r.artist||'')+(r.title||''))%360;draw([`hsl(${h} 60% 52%)`,`hsl(${(h+40)%360} 55% 48%)`].map(hslRgb))};
   if(!img){fall();return}
-  const src=img.currentSrc||img.src;
-  const cors=()=>{if(!/^https?:/i.test(src))return fall();const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{draw(ribCols(im))}catch{fall()}};im.onerror=fall;im.src=src+(src.includes('?')?'&':'?')+'rib=1'};
-  const go=()=>{try{const c=ribCols(img);c.length?draw(c):fall()}catch{cors()}};
-  if(img.complete&&img.naturalWidth)go();else{img.addEventListener('load',go,{once:true});img.addEventListener('error',fall,{once:true})}
+  coverPal(img).then(c=>c?draw(c):fall())
 }
 function hslRgb(c){const m=String(c).match(/[\d.]+/g);if(!m)return c;const [H,S0,L0]=m.map(Number),S=S0/100,L=L0/100,f=n=>{const k=(n+H/30)%12,a=S*Math.min(L,1-L);return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1))))};return `rgb(${f(0)},${f(8)},${f(4)})`}
 async function openMe(view){
