@@ -1,0 +1,16 @@
+name: Eksik kapak kontrolü
+on:
+  push:
+    paths: ['.github/ke/**', '.github/workflows/kapak-eksik.yml']
+jobs:
+  eksik:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wagogmqayrfkzzuphcwc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plaklar ve kapak durumu
+        run: |
+          q() { jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo; }
+          cat .github/ke/q.sql | q | jq -r '.[] | [.n, .artist, .title, .year, .barcode, .catno, .cp, .curl, .hascov, .src, .upd] | @tsv' 2>/dev/null || cat .github/ke/q.sql | q
