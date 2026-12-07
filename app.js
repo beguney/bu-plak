@@ -191,6 +191,13 @@ function tilt(){
       const all=[...items];$('#foot').textContent=`${all.indexOf(best)+1} / ${all.length}`}
   }
 }
+/* the record the shelf is showing now, and bring the shelf to a record (after a re-sort, or after swiping to another record in its detail) */
+function shelfId(){if(state.view==='dig')return dig.recs[Math.round(dig.c)]?.id||null;if(state.view==='crate')return $('#crate .sl.on')?.dataset.id||null;return null}
+function shelfTo(id,smooth){if(!id)return;
+  if(state.view==='dig'){const i=dig.recs.findIndex(r=>r.id===id);if(i<0)return;if(smooth)digGo(i);else{cancelAnimationFrame(dig.anim);dig.c=i;digPaint(true)}return}
+  const el=document.querySelector(`#view [data-id="${CSS.escape(id)}"]`);if(!el)return;
+  if(state.view==='crate'){centerOn(el,smooth);return}
+  el.scrollIntoView({block:'nearest',behavior:smooth?'smooth':'auto'})}
 function centerOn(s,smooth){const c=s&&s.parentElement;if(!c)return;c.scrollTo({left:s.offsetLeft+s.offsetWidth/2-c.clientWidth/2,behavior:smooth?'smooth':'auto'})}
 function step(n){if($('#dig'))return digGo(Math.round(dig.c)+n);const c=$('#crate');if(!c)return;const on=c.querySelector('.sl.on');const t=on&&(n>0?on.nextElementSibling:on.previousElementSibling);t&&t.classList&&t.classList.contains('sl')&&centerOn(t,true)}
 
@@ -414,8 +421,9 @@ function detRib(d,r){
   if(!img){fall();return}
   coverPal(img).then(c=>c?draw(c):fall())
 }
+let detFrom=null,detLast=null;
 function openDet(id){
-  const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
+  const r=cur().find(x=>x.id===id);if(!r)return;if(!$('#det').open)detFrom=id;detLast=id;const ro=!!state.friend;
   // older records lost their vinyl colour to the cover tint: fetch it once from the archive, show it next time
   if(!ro&&!r.vcolor&&!r._vct&&r.barcode&&navigator.onLine){r._vct=1;aiFind(null,'arsiv',r.barcode).then(a=>{if(a&&!a.err&&a.color){r.vcolor=a.color;putRec(r).catch(()=>{})}else putRec(r).catch(()=>{})}).catch(()=>{})}
   const chips=[r.year,...String(r.genre||'').split(/\s*[,/]\s*/)].map(x=>String(x||'').trim()).filter(Boolean);
@@ -1075,7 +1083,7 @@ function act(a){
 menuBtn.onclick=e=>{e.stopPropagation();closeV();pop.hidden=!pop.hidden;menuBtn.setAttribute('aria-expanded',String(!pop.hidden))};
 document.addEventListener('click',e=>{
   if(e.target.closest('dialog'))return;
-  const so=e.target.closest('[data-sort]');if(so){state.sort=so.dataset.sort;closePop();render();return}
+  const so=e.target.closest('[data-sort]');if(so){const keep=shelfId();state.sort=so.dataset.sort;closePop();render();requestAnimationFrame(()=>shelfTo(keep,false));return}
   const a=e.target.closest('[data-act]');if(a){act(a.dataset.act);return}
   if(!e.target.closest('.pop'))closePop();
   const b=e.target.closest('#view [data-id]');
@@ -1511,6 +1519,8 @@ function initMotion(){
   }else setTimeout(mChip,2500);
 }
 $('#det').addEventListener('close',pvStop);
+// swiped to other records inside the detail: the shelf follows, so closing lands on the record you were looking at
+$('#det').addEventListener('close',()=>{if(detLast&&detLast!==detFrom&&!state.friend)shelfTo(detLast,false)});
 // no pinch / double-tap zoom anywhere in the app
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1546,7 +1556,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=136;
+const APPV=137;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
