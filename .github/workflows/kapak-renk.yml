@@ -1,0 +1,24 @@
+name: Kapak renk testi (sadece renkler)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/kt/**', '.github/workflows/kapak-renk.yml']
+jobs:
+  renk:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wagogmqayrfkzzuphcwc
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Hazırlık
+        run: |
+          git show origin/main~0:app.js > /tmp/old.js 2>/dev/null || cp app.js /tmp/old.js
+          git show c6ff31f:app.js > /tmp/old.js || true
+          npm i --no-save playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium webkit >/dev/null 2>&1
+          echo "select coalesce(case when cover_path is not null then 'https://$PROJECT_REF.supabase.co/storage/v1/object/public/covers/'||cover_path end, data->>'coverUrl') as u, data->>'color' as color, case when data->>'title' ilike '%celebration%' then 'CELEB' when data->>'title' ilike '%kill%all%' then 'KILL' end as m from public.records where cover_path is not null or data ? 'coverUrl' order by updated_at desc;" \
+            | jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- > /tmp/r.json
+          echo "Kapak sayısı: $(jq length /tmp/r.json)"
+      - name: Renkler (eski ve yeni)
+        run: node .github/kt/renk.mjs
