@@ -940,3 +940,9 @@ dialog[open] .dart .disc{transition:none;animation:pullr 1.2s var(--ease) .3s bo
 dialog[open] .dart .isl{transition:none;animation:pulls 1s var(--ease) .2s both}
 .dart .disc::after{animation:vspin 12s linear 1.5s infinite}
 @media (prefers-reduced-motion:reduce){dialog[open] .dart .disc,dialog[open] .dart .isl{animation-duration:.01s}.dart .disc::after{animation:none}}
+@keyframes swl{from{opacity:0;transform:translateX(36px)}}
+@keyframes swr{from{opacity:0;transform:translateX(-36px)}}
+#det.swl>:not(.nav){animation:swl .32s var(--ease)}
+#det.swr>:not(.nav){animation:swr .32s var(--ease)}
+@keyframes edge{50%{transform:translateX(8px)}}
+#det.edge>:not(.nav){animation:edge .3s}

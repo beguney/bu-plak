@@ -297,6 +297,14 @@ async function enrich(d,r){
   const st=d.querySelector('.story');
   if(wk&&st){st.classList.remove('open');st.innerHTML=`<h3>Albüm hikayesi</h3><p>${esc(wk.text)}</p><a href="${esc(wk.url||'')}" target="_blank" rel="noopener">Wikipedia${wk.lang==='en'?' (İngilizce)':''} · CC BY-SA</a>`;st.hidden=false;fitClamp(st.querySelector('p'),st)}
 }
+// swipe left/right on the detail page: next / previous record in the shelf's current order
+{let sx=0,sy=0,st=0;const D=()=>$('#det');
+  document.addEventListener('touchstart',e=>{const d=D();if(!d||!d.open||!d.contains(e.target)||e.touches.length>1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now()},{passive:true});
+  document.addEventListener('touchend',e=>{const d=D();if(!st||!d||!d.open)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy,dt=Date.now()-st;st=0;
+    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||dt>700||e.target.closest('input,textarea,.tsvc,.kv.tk'))return;
+    const id=d.dataset.id,l=filtered(),i=l.findIndex(x=>x.id===id);if(i<0)return;const n=l[i+(dx<0?1:-1)];if(!n){d.classList.add('edge');setTimeout(()=>d.classList.remove('edge'),300);return}
+    openDet(n.id);d.classList.remove('swl','swr');void d.offsetWidth;d.classList.add(dx<0?'swl':'swr');const sc=d.querySelector('.scroll');if(sc)sc.scrollTop=0},{passive:true});
+}
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   // older records lost their vinyl colour to the cover tint: fetch it once from the archive, show it next time
@@ -321,7 +329,7 @@ function openDet(id){
     ${r.srcUrl?`<p class="srcp">${SRCNOTE(r.srcUrl)}</p>`:''}
     ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/></svg><span>Plağı sil</span></button>`}
    </div></div></div>`;
-  d.showModal();buzz();trActs(d.querySelector('[data-pane=a]'));enrich(d,r);
+  if(!d.open)d.showModal();buzz();trActs(d.querySelector('[data-pane=a]'));enrich(d,r);
   if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
 }
 $('#det').addEventListener('click',async e=>{
@@ -1391,7 +1399,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=117,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=118,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
