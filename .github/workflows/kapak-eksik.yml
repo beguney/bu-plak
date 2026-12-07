@@ -13,4 +13,14 @@ jobs:
       - name: Plaklar ve kapak durumu
         run: |
           q() { jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; echo; }
-          cat .github/ke/q.sql | q | jq -r '.[] | [.n, .artist, .title, .year, .barcode, .catno, .cp, .curl, .hascov, .src, .upd] | @tsv' 2>/dev/null || cat .github/ke/q.sql | q
+          cat .github/ke/q.sql | q > /tmp/d.json; jq -r '.[]|[.artist,.title,.mbid,.src,.cov]|@tsv' /tmp/d.json
+          jq -c '.[]' /tmp/d.json | while read -r x; do
+            m=$(echo "$x" | jq -r .mbid); t=$(echo "$x" | jq -r .title)
+            if [ -n "$m" ]; then
+              a=$(curl -s -o /dev/null -w '%{http_code}' -L -m 30 "https://coverartarchive.org/release/$m/front-500")
+              rg=$(curl -s -m 20 -H 'User-Agent: BuPlak/1.0' "https://musicbrainz.org/ws/2/release/$m?fmt=json&inc=release-groups" | jq -r '."release-group".id // ""')
+              b=$(curl -s -o /dev/null -w '%{http_code}' -L -m 30 "https://coverartarchive.org/release-group/$rg/front-500")
+            else a=-; b=-; fi
+            it=$(curl -s -m 20 "https://itunes.apple.com/search?term=$(jq -rn --arg v "Dire Straits $t" '$v|@uri')&entity=album&limit=15&country=tr" | jq -r '[.results[]|select(.artistName|test("Dire";"i"))|.collectionName]|join(" | ")')
+            echo "$t => CAA release:$a  CAA group:$b  Apple: $it"
+          done
