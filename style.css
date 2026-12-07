@@ -936,10 +936,12 @@ dialog[open] .disc{transform:translateX(76%)}
 /* pull-out on open, then the record turns slowly (label turns, light on the vinyl stays still) */
 @keyframes pullr{from{transform:translateX(0)}to{transform:translateX(76%)}}
 @keyframes pulls{from{transform:translateX(0)}to{transform:translateX(34%)}}
-dialog[open] .dart .disc{transition:none;animation:pullr 1.2s var(--ease) .3s both}
-dialog[open] .dart .isl{transition:none;animation:pulls 1s var(--ease) .2s both}
-.dart .disc::after{animation:vspin 12s linear 1.5s infinite}
-@media (prefers-reduced-motion:reduce){dialog[open] .dart .disc,dialog[open] .dart .isl{animation-duration:.01s}.dart .disc::after{animation:none}}
+dialog[open] .dart .disc{transition:none;transform:none}
+.dart.out .disc{animation:pullr .8s cubic-bezier(.2,.7,.2,1) both}
+dialog[open] .dart .isl{transition:none;transform:none}
+.dart.out .isl{animation:pulls .7s cubic-bezier(.2,.7,.2,1) both}
+.dart.out .disc::after{animation:vspin 12s linear .8s infinite}
+@media (prefers-reduced-motion:reduce){.dart.out .disc,.dart.out .isl{animation-duration:.01s}.dart.out .disc::after{animation:none}}
 #det.mv>:not(.nav){transform:translateX(var(--sx,0px));opacity:var(--so,1)}
 #det.snap>:not(.nav){transition:transform .26s var(--ease),opacity .26s}
 #det.drag{overflow:hidden}
