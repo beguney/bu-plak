@@ -377,8 +377,10 @@ function detRib(d,r){
   const sc=d.querySelector('.scroll');if(sc)sc.addEventListener('scroll',()=>{w.style.transform=`translateY(${-sc.scrollTop}px)`},{passive:true});
   const draw=cols=>{if(!cols||!cols.length)return;const cv=document.createElement('canvas'),k=Math.min(3,devicePixelRatio||1);
     cv.width=Math.round((w.clientWidth||390)*k);cv.height=Math.round((w.clientHeight||560)*k);w.appendChild(cv);
+    // light paper: no lift toward white (it washed the colours out); deepen and saturate a little instead
+    const deep=c=>{const m=String(c).match(/\d+/g);if(!m)return c;let [R,G,B]=m.slice(0,3).map(Number);const a=(R+G+B)/3;return `rgb(${[R,G,B].map(v=>Math.max(0,Math.min(255,(a+(v-a)*1.3)*.9))|0).join(',')})`};
     const lit=(c,f)=>{const m=String(c).match(/\d+/g);if(!m)return c;let [R,G,B]=m.slice(0,3).map(Number);const a=(R+G+B)/3;[R,G,B]=[R,G,B].map(v=>Math.max(0,Math.min(255,a+(v-a)*1.35)));f=f??.3;return `rgb(${R+(255-R)*f|0},${G+(255-G)*f|0},${B+(255-B)*f|0})`};
-    try{flowPaint(cv,cols.map(c=>lit(c,isDark()?.12:.3)),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
+    try{flowPaint(cv,cols.map(c=>isDark()?lit(c,.12):deep(c)),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
   const img=d.querySelector('.dart img');
   // fallback: the record's stored cover tint if it is rgb, else a calm hue from the title (never a dark hsl parsed as rgb)
   const fall=()=>{const t=String(r.color||'');if(/^rgb/i.test(t)){draw([t,t,t]);return}
@@ -1338,7 +1340,7 @@ let meView='main';
 /* paint the cover-coloured grainy flow into any box (profile "Son eklenen" card) */
 function flowInto(box,r,img){
   if(!box)return;const draw=cols=>{const cv=document.createElement('canvas'),k=Math.min(3,devicePixelRatio||1);cv.width=Math.max(1,Math.round(box.clientWidth*k));cv.height=Math.max(1,Math.round(box.clientHeight*k));box.innerHTML='';box.appendChild(cv);
-    const lit=c=>{const m=String(c).match(/\d+/g);if(!m)return c;const f=isDark()?.12:.3;const [R,G,B]=m.slice(0,3).map(Number);return `rgb(${R+(255-R)*f|0},${G+(255-G)*f|0},${B+(255-B)*f|0})`};
+    const lit=c=>{const m=String(c).match(/\d+/g);if(!m)return c;const f=isDark()?.12:0;const [R,G,B]=m.slice(0,3).map(Number);return `rgb(${R+(255-R)*f|0},${G+(255-G)*f|0},${B+(255-B)*f|0})`};
     try{flowPaint(cv,cols.map(lit),hash(String(r.id))||7)}catch{}};
   const fall=()=>{const h=hash((r.artist||'')+(r.title||''))%360;draw([`hsl(${h} 60% 52%)`,`hsl(${(h+40)%360} 55% 48%)`].map(hslRgb))};
   if(!img){fall();return}
@@ -1506,7 +1508,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=132;
+const APPV=133;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening

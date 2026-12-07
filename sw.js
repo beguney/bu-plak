@@ -1,4 +1,4 @@
-const V='plak-v132';
+const V='plak-v133';
 const CORE=['./','index.html','style.css','app.js','config.js','vendor/supabase.js','manifest.webmanifest','icon-192-v5.png','icon-512-v5.png','apple-touch-icon-v5.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
