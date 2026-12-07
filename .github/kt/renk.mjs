@@ -4,7 +4,7 @@ import * as pw from 'playwright';
 import fs from 'fs';
 const grab=(src,n)=>{const i=src.indexOf('function '+n+'(');if(i<0)return '';let j=src.indexOf('{',i),d=0;for(let k=j;k<src.length;k++){if(src[k]=='{')d++;else if(src[k]=='}'&&!--d)return src.slice(i,k+1)}};
 const lib=f=>['ribCols','vivid','hslRgb'].map(n=>grab(fs.readFileSync(f,'utf8'),n)).join('\n');
-const L=[lib('/tmp/old.js'),lib('app.js')+'\nconst PAL=new Map();\n'+grab(fs.readFileSync('app.js','utf8'),'coverPal')];
+const L=[lib('/tmp/old.js'),lib('app.js')+'\nconst PAL=new Map();\n'+'async '+grab(fs.readFileSync('app.js','utf8'),'coverPal')];
 const recs=JSON.parse(fs.readFileSync('/tmp/r.json','utf8'));
 console.log('Kapak:',recs.length);
 for(const eng of ['webkit','chromium']){
