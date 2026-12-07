@@ -894,3 +894,15 @@ html,body{touch-action:manipulation}
 .cpi img{width:100%;height:100%;object-fit:cover;display:block}
 .cpi[aria-busy=true]{opacity:.5}
 @media(max-width:759px) and (orientation:portrait){.crate{--cw:clamp(160px,min(58vw,34vh),340px)}}
+/* Yan yana: spine reads artist (bold) · album at the top, catalogue number at the foot; letter above the first record of each letter */
+.box .sp{justify-content:space-between;gap:10px}
+.box .sp span{font-weight:400;min-height:0}
+.box .sp span b{font-weight:700}
+.box .sp em{flex:none;font-style:normal;font-weight:500;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;opacity:.7;letter-spacing:.04em}
+.sll{position:absolute;left:0;right:0;top:calc(var(--cw) * -.2);text-align:center;font-style:normal;font-size:15px;font-weight:700;color:var(--ink);pointer-events:none}
+.sll{opacity:0;transition:opacity .25s}
+.sl.on .sll{opacity:1}
+.sll2{position:absolute;top:-28px;height:18px;width:var(--t);left:calc((var(--cw) - var(--t)) / 2);text-align:center;font-style:normal;font-size:15px;font-weight:700;line-height:18px;color:var(--ink);pointer-events:none;overflow:visible}
+.sll2.l{transform:rotateY(-90deg) translateZ(calc(var(--cw) / 2));transform-origin:50% 50%}
+.sll2.r{transform:rotateY(90deg) translateZ(calc(var(--cw) / 2))}
+.sl.on .sll2{opacity:0}
