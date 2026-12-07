@@ -698,7 +698,7 @@ async function pullOwn(){
   const mine=new Map(state.recs.map(r=>[r.id,r]));let n=0;
   for(const row of data){
     const l=mine.get(row.id),rt=Date.parse(row.updated_at)||0;
-    if(l&&(l.updated||l.added||0)>=rt)continue;
+    if(l&&(l.updated||l.added||0)>=rt){if(row.cover_path&&!l.hasCover&&!l.coverUrl){l.coverUrl=pub(row.cover_path);l.coverPath=row.cover_path;await putRec(l);n++}continue}
     const r={...row.data,...(pv.get(row.id)||{}),id:row.id,coverPath:row.cover_path||undefined,hasCover:l?l.hasCover:false};
     if(row.cover_path&&!r.hasCover)r.coverUrl=pub(row.cover_path);
     await putRec(r);n++;
