@@ -94,7 +94,7 @@ function render(){
     const showSec=!state.q&&!state.filt&&state.list==='raf';
     v.classList.toggle('home',showSec);
     const filt=state.filt?`<div class="filt"><span>${esc(state.filt.label)}</span>${state.filt.folder?`<button type="button" class="fe" data-act="editfolder">Düzenle</button>`:''}<button type="button" data-act="unfilt" aria-label="Filtreyi kaldır"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`:'';
-    v.innerHTML=filt+abcBar(a)+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i><i class="dbk"><b>${esc(r.artist)}</b><s></s></i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
+    v.innerHTML=filt+abcBar(a)+`<div class="heroc"><div class="dig" id="dig" tabindex="0" aria-label="Plak kasası, kaydırarak karıştır"><div class="dstack">${a.map((r,i)=>`<button class="dr" type="button" data-id="${esc(r.id)}" data-i="${i}" aria-label="${esc(r.artist+', '+r.title)}">${cover(r,'','f')}<i class="dtop"></i><i class="dbk">${cover(r,'','f')}</i></button>`).join('')}</div></div><div class="cap" id="cap"></div></div>${showSec?homeSections():''}`;
     dig.n=a.length;dig.recs=a;dig.c=Math.min(dig.c||0,a.length-1);dig.last=-1;digPaint(true);digBind();return;
   }
   if(state.view==='crate'){
@@ -208,6 +208,11 @@ const XC=new Map();
 function jsonp(u,ms=7000){return new Promise((ok,no)=>{const cb='_jp'+Math.random().toString(36).slice(2);const sc=document.createElement('script');const tm=setTimeout(()=>{done();no(new Error('timeout'))},ms);
   function done(){clearTimeout(tm);delete window[cb];sc.remove()}window[cb]=j=>{done();ok(j)};sc.onerror=()=>{done();no(new Error('net'))};sc.src=u+(u.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(sc)})}
 async function itj(u){try{const r=await fetch(u);if(r.ok)return await r.json()}catch{}return jsonp(u)}
+// official artwork from Apple when the free archive has no cover; blob if allowed, otherwise keep the https link
+async function itCover(){
+  const a=await itAlbum({artist:draft.artist,title:draft.title}).catch(()=>null);if(!a||!/^https:\/\//.test(a.art||''))return false;
+  try{const r=await fetch(a.art);if(!r.ok)throw 0;await setCover(await r.blob());return true}catch{}
+  delete draft._blob;draft.hasCover=false;delete draft.coverPath;draft.coverUrl=a.art;$('#pv').innerHTML=cover(draft,a.art);return true}
 async function itAlbum(r){
   const A=nrm(r.artist),T=nrm(r.title);if(!A||!T)return null;
   for(const c of['tr','us']){
@@ -217,7 +222,7 @@ async function itAlbum(r){
     if(!al.length)continue;const al0=al[0].x;
     let k;try{k=await itj(`https://itunes.apple.com/lookup?id=${al0.collectionId}&entity=song&country=${c}`)}catch{continue}
     const songs=(k.results||[]).filter(x=>x.wrapperType==='track').sort((p,q)=>(p.discNumber-q.discNumber)||(p.trackNumber-q.trackNumber));
-    if(songs.length)return{url:al0.collectionViewUrl,songs};
+    if(songs.length)return{url:al0.collectionViewUrl,songs,art:String(al0.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/1000x1000bb.')};
   }return null}
 async function wikiStory(r){
   for(const L of['tr','en']){
@@ -348,7 +353,7 @@ function openForm(id){
    <p class="msg" id="mqMsg"></p>
    <div class="fsr"><label>${I.mag}<input id="mq" type="search" enterkeyhint="search" placeholder="Ya da ara: sanatçı, albüm, barkod" aria-label="Plak ara" autocomplete="off"></label></div>
    <div class="res" id="res"></div>
-   <div class="fcov"><div id="pv">${cover(draft)}</div><label>Kapak fotoğrafı seç<input type="file" id="img" accept="image/*" hidden></label></div>
+   <div class="fcov"><div id="pv">${cover(draft)}</div><div class="fcl"><label>Kapak fotoğrafı seç<input type="file" id="img" accept="image/*" hidden></label><button type="button" class="fcf" data-act="findcov">Kapağı internetten bul</button></div></div>
    ${GROUPS.map(([h,fs])=>`<div class="fg"><h4>${h}</h4>${fs.map(([k,l,ph])=>`<div class="fr"><label for="f-${k}">${l}</label>${ph==='sel'?`<select id="f-${k}" name="${k}">${COND.map(c=>`<option value="${c}"${(draft[k]||'')===c?' selected':''}>${c||'—'}</option>`).join('')}</select>`:`<input id="f-${k}" name="${k}" value="${esc(draft[k]||'')}" placeholder="${ph}" ${k==='year'||k==='price'?'inputmode="numeric"':''} autocomplete="off">`}</div>`).join('')}</div>`).join('')}
    <div class="fg"><h4>Parçalar</h4><textarea name="tracks" rows="5" placeholder="Her satıra bir parça">${esc(draft.tracks||'')}</textarea></div>
    <div class="fg"><h4>Notlar</h4><textarea name="notes" rows="3" placeholder="Nereden geldi, nasıl çalıyor…">${esc(draft.notes||'')}</textarea></div>
@@ -358,6 +363,7 @@ function openForm(id){
 const formVals=()=>{const fd=new FormData($('#ff'));for(const [k,v] of fd)if(typeof v==='string')draft[k]=v.trim();return draft};
 function setField(k,v){const el=$('#ff').elements[k];if(el&&v!=null&&v!==''){el.value=String(v);draft[k]=String(v)}}
 $('#frm').addEventListener('click',e=>{
+  const fc=e.target.closest('[data-act=findcov]');if(fc){formVals();if(!draft.artist||!draft.title){toast('Önce sanatçı ve albüm adını yaz');return}fc.disabled=true;fc.textContent='Aranıyor…';itCover().then(ok=>{fc.disabled=false;fc.textContent='Kapağı internetten bul';toast(ok?'Kapak bulundu. Kaydetmeyi unutma.':'Kapak bulunamadı')});return}
   const f=$('#frm');if(e.target===f||e.target.closest('[data-act=close]'))return sheetClose(f);
   if(e.target.closest('#mqBtn'))search();
   const ri=e.target.closest('.ri');if(ri)pick(ri);
@@ -380,6 +386,7 @@ $('#frm').addEventListener('submit',async e=>{
   try{
     if(_blob){await putCover(rec.id,_blob);rec.hasCover=true;if(urls.has(rec.id))URL.revokeObjectURL(urls.get(rec.id));urls.set(rec.id,_preview)}
     if(_labelImg){await putCover(rec.id+':label',_labelImg);rec.hasLabel=true}
+    if(!rec.hasCover&&urls.has(rec.id)){URL.revokeObjectURL(urls.get(rec.id));urls.delete(rec.id)}
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
     if(rec.barcode&&rec.mbid)bcSet(rec.barcode,rec.mbid);
@@ -483,7 +490,8 @@ async function pickId(id){
       const cb=await r.blob();await setCover(cb);
       if(draft._scan){const sid=draft._scan;scanSet(sid,{mbid:id,rg:rg.id||''});shrink(cb,360).then(t=>putCover('scan:'+sid,t)).then(()=>{const u=scanUrls.get(sid);if(u)URL.revokeObjectURL(u);scanUrls.delete(sid);scanSet(sid,{official:true})}).catch(()=>{})}msg.textContent='Hazır. Kondisyon ve fiyatı ekleyip kaydedebilirsin.';
     }catch{
-      if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
+      if(await itCover())msg.textContent='Hazır. Kapağı Apple Music\'ten aldım.';
+      else if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
       else msg.textContent='Bilgiler dolduruldu; bu baskının kapağı bulunamadı, fotoğrafını çekebilirsin.'}
     buzz();return true;
   }catch(err){msg.textContent=err.message||'Bilgiler alınamadı.';return false}
@@ -1361,7 +1369,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=100,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=101,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
