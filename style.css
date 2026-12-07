@@ -887,3 +887,9 @@ html,body{touch-action:manipulation}
 .dbk::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.05),rgba(0,0,0,.45))}
 .fcl{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .fcf{border:0;background:none;padding:0 0 1px;font:inherit;font-size:15px;font-weight:500;color:var(--mute);border-bottom:1px solid currentColor;cursor:pointer}
+#cpk{margin:0 22px}
+.cph{margin:16px 0 8px;font-size:13px;color:var(--mute)}
+.cpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cpi{padding:0;border:0;background:var(--line);aspect-ratio:1;border-radius:3px;overflow:hidden;cursor:pointer}
+.cpi img{width:100%;height:100%;object-fit:cover;display:block}
+.cpi[aria-busy=true]{opacity:.5}
