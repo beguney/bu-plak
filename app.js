@@ -507,6 +507,7 @@ async function pickId(id){
       if(await itCover())msg.textContent='Hazır. Kapağı Apple Music\'ten aldım.';
       else if(draft._photo&&!draft._photoBack){await setCover(draft._photo);msg.textContent='Bilgiler dolduruldu. Kapak olarak çektiğin fotoğrafı koydum.'}
       else msg.textContent='Bilgiler dolduruldu; bu baskının kapağı bulunamadı, fotoğrafını çekebilirsin.'}
+    {const q=$('#mq');if(q&&q.value&&!/^\d+$/.test(q.value.trim()))q.value=[draft.artist,draft.title].filter(Boolean).join(' ')}
     buzz();return true;
   }catch(err){msg.textContent=err.message||'Bilgiler alınamadı.';return false}
 }
@@ -598,7 +599,7 @@ async function photoFind2(small,opt,msg,res){
         const list=await byFields(ai).catch(()=>[]);
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
         const hit=list.find(r=>bcMatch(r,code));
-        if(hit){showList(list.filter(r=>r!==hit).slice(0,9));await pickId(hit.id);draft.barcode=code;msg.textContent=`Barkod ${ai.artist?ai.artist+' · ':''}${ai.title} baskısıyla eşleşti. Baskın farklıysa aşağıdan seç.`;return}
+        if(hit){showList(list.filter(r=>r!==hit).slice(0,9));await pickId(hit.id);draft.barcode=code;$('#mq').value=[draft.artist,draft.title].filter(Boolean).join(' ');msg.textContent=`Barkod ${draft.artist?draft.artist+' · ':''}${draft.title} baskısıyla eşleşti. Baskın farklıysa aşağıdan seç.`;return}
         // AI guesses are never filled in by themselves: the barcode did not match any printed edition
         if(list.length){showList(list.slice(0,10));msg.textContent=`${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama barkod bu baskılarla eşleşmedi, emin değilim. Seninkiyse dokun; değilse ön kapağı çek.`;return}
         msg.textContent=`İnternete göre ${ai.artist?ai.artist+' · ':''}${ai.title} olabilir ama doğrulayamadım. Doğruysa yukarıdan ara; değilse ön kapağı çek.`;return;
@@ -1384,7 +1385,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=104,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=105,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
