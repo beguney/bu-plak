@@ -31,6 +31,7 @@ async function load(){
   state.recs=await allRecs();
   await Promise.all(state.recs.map(coverUrl));
   render();
+  setTimeout(()=>fixCovers().catch(()=>{}),2500);
 }
 
 /* ---------- rendering ---------- */
@@ -526,7 +527,7 @@ $('#frm').addEventListener('submit',async e=>{
     await putRec(rec);
     const i=state.recs.findIndex(x=>x.id===rec.id);i<0?state.recs.push(rec):state.recs[i]=rec;
     if(rec.barcode&&rec.mbid)bcSet(rec.barcode,rec.mbid);
-    if(_scan)scanSet(_scan,{st:rec.want?'istek':'eklendi',rid:rec.id,title:rec.title,artist:rec.artist,mbid:rec.mbid||''});sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});
+    if(_scan)scanSet(_scan,{st:rec.want?'istek':'eklendi',rid:rec.id,title:rec.title,artist:rec.artist,mbid:rec.mbid||''});sheetClose($('#frm'));render();toast(rec.want?'İstek listene eklendi':'Kaydedildi');buzz();pushRec(rec).catch(()=>{});setTimeout(()=>fixCovers().catch(()=>{}),3000);
   }catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 });
 function shrink(file,max){return new Promise((res,rej)=>{const i=new Image();const u=URL.createObjectURL(file);i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('Görsel işlenemedi')),'image/jpeg',.86)};i.onerror=()=>rej(new Error('Görsel açılamadı'));i.src=u})}
@@ -840,6 +841,28 @@ async function pushRec(rec){
   if(!ue&&!rec.synced){rec.synced=1;await putRec(rec).catch(()=>{})}
 }
 async function pushAll(){for(const r of state.recs){try{await pushRec(r)}catch{}}}
+/* covers that never arrived (saved before the cover finished loading, or a slow archive): look again in the background,
+   archive by edition → archive by album → Apple Music artwork; tried once per record per app session */
+const coverTried=new Set();let coverFixing=false;
+async function findCover(r){
+  const blob=async u=>{try{const res=await Promise.race([fetch(u),new Promise((_,no)=>setTimeout(()=>no(0),15000))]);if(res.ok){const b=await res.blob();if(b.size>2000&&/^image\//i.test(b.type||'image/jpeg'))return b}}catch{}return null};
+  if(r.mbid){let b=await blob(CAA+encodeURIComponent(r.mbid)+'/front-500');if(b)return {b};
+    try{const x=await mb(`release/${encodeURIComponent(r.mbid)}?inc=release-groups`),rg=x['release-group']&&x['release-group'].id;if(rg){b=await blob(CAA.replace('/release/','/release-group/')+encodeURIComponent(rg)+'/front-500');if(b)return {b}}}catch{}}
+  const A=nrm(r.artist),T=nrm(r.title);if(!A||!T)return null;
+  for(const c of['tr','us']){let j;try{j=await itj(`https://itunes.apple.com/search?term=${encodeURIComponent(r.artist+' '+r.title)}&entity=album&limit=15&country=${c}`)}catch{continue}
+    const l=(j.results||[]).filter(x=>{const a=nrm(x.artistName);return a&&(a.includes(A)||A.includes(a))});
+    const hit=l.find(x=>nrm(x.collectionName)===T)||l.find(x=>nrm(x.collectionName).startsWith(T));
+    if(hit&&hit.artworkUrl100){const u=String(hit.artworkUrl100).replace(/\/\d+x\d+bb\./,'/1000x1000bb.');const b=await blob(u);return b?{b}:{u}}}
+  return null}
+async function fixCovers(){
+  if(coverFixing||!navigator.onLine)return;coverFixing=true;
+  try{for(const r of state.recs.filter(r=>!r.hasCover&&!r.coverPath&&!(r.coverUrl&&/^https:\/\//.test(r.coverUrl))&&!coverTried.has(r.id))){
+    coverTried.add(r.id);const f=await findCover(r).catch(()=>null);if(!f)continue;
+    const cur=state.recs.find(x=>x.id===r.id);if(!cur||cur.hasCover||cur.coverPath)continue;
+    if(f.b){await putCover(cur.id,f.b);cur.hasCover=true;delete cur.coverUrl;try{cur.color=await avgColor(f.b)}catch{}if(urls.has(cur.id))URL.revokeObjectURL(urls.get(cur.id));urls.set(cur.id,URL.createObjectURL(f.b))}
+    else cur.coverUrl=f.u;
+    cur.updated=Date.now();await putRec(cur);render();pushRec(cur).catch(()=>{})}}
+  finally{coverFixing=false}}
 async function delRemote(id){if(!cloud.user)return;try{await cloud.sb.from('records').delete().eq('user_id',cloud.user.id).eq('id',id);await cloud.sb.storage.from('covers').remove([`${cloud.user.id}/${id}.jpg`])}catch{}}
 async function pullOwn(){
   const {data,error}=await cloud.sb.from('records').select('*').eq('user_id',cloud.user.id);if(error)return;
@@ -1523,7 +1546,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=134;
+const APPV=135;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
