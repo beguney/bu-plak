@@ -109,6 +109,11 @@ function render(){
      c.addEventListener('scroll',()=>{qTilt();snap()},{passive:true});
      c.addEventListener('touchstart',()=>{touching=true;clearTimeout(st)},{passive:true});
      c.addEventListener('touchend',()=>{touching=false;snap()},{passive:true});}
+    // open in the middle of the collection (or where the user left it), not at the first record
+    {const c=$('#crate'),key=[state.list,state.q,state.filt&&state.filt.label,state.sort].join('|');
+     const sl=c?[...c.querySelectorAll('.sl')]:[];
+     if(sl.length>2){const back=crateAt.key===key&&sl.find(x=>x.dataset.id===crateAt.id);centerOn(back||sl[Math.floor(sl.length/2)],false)}
+     if(c)c.addEventListener('scroll',()=>{const on=c.querySelector('.sl.on');if(on)crateAt={key,id:on.dataset.id}},{passive:true})}
     requestAnimationFrame(tilt);
   }else{
     foot.textContent=`${a.length} plak`;v.classList.remove('home');
@@ -116,6 +121,7 @@ function render(){
   }
 }
 /* ---------- crate digging: records stand in a bin, you see their top edges and flip through ---------- */
+let crateAt={};
 const dig={c:0,n:0,recs:[],last:-1,raf:0,anim:0};
 function digPaint(force){
   const D=$('#dig');if(!D)return;const els=D.querySelectorAll('.dr'),c=dig.c,H=D.clientHeight||300;
@@ -303,7 +309,7 @@ async function enrich(d,r){
   const setX=(d,x,o)=>{d.style.setProperty('--sx',x+'px');d.style.setProperty('--so',o)};
   document.addEventListener('touchstart',e=>{const d=D();if(!d||!d.open||!d.contains(e.target)||e.touches.length>1||e.target.closest('input,textarea,.tsvc'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();lock=0;dx=0},{passive:true});
   document.addEventListener('touchmove',e=>{const d=D();if(!st||!d)return;const t=e.touches[0];dx=t.clientX-sx;const dy=t.clientY-sy;
-    if(!lock){if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.3)lock=1;else if(Math.abs(dy)>12){st=0;return}else return;d.classList.add('drag','mv')}
+    if(!lock){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.1)lock=1;else if(Math.abs(dy)>10){st=0;return}else return;d.classList.add('drag','mv')}
     e.preventDefault();setX(d,dx*.9,Math.max(.3,1-Math.abs(dx)/W()))},{passive:false});
   document.addEventListener('touchend',()=>{const d=D();if(!st||!d)return;st=0;if(!lock)return;d.classList.remove('drag');
     const l=filtered(),i=l.findIndex(x=>x.id===d.dataset.id),n=i<0?null:l[i+(dx<0?1:-1)];
@@ -1056,14 +1062,16 @@ function sheetClose(d){
   setTimeout(()=>{d.close();d.style.transform=''},380);
 }
 for(const d of document.querySelectorAll('dialog.sheet')){
-  let y0=null,dy=0,t0=0,ok=false;
+  let y0=null,x0=0,dy=0,t0=0,ok=false,ax=0;
   d.addEventListener('touchstart',e=>{
     const sc=d.querySelector('.scroll');
     ok=!!e.target.closest('.nav')||(sc&&sc.scrollTop<=0&&!e.target.closest('textarea,input,select,.res'));
-    y0=ok?e.touches[0].clientY:null;dy=0;t0=Date.now();
+    y0=ok?e.touches[0].clientY:null;x0=e.touches[0].clientX;dy=0;t0=Date.now();ax=0;
   },{passive:true});
   d.addEventListener('touchmove',e=>{
     if(y0==null)return;dy=e.touches[0].clientY-y0;
+    // decide the axis once: a sideways gesture (detail swipe between records) must never pull the sheet down
+    if(!ax){const dx=e.touches[0].clientX-x0;if(Math.abs(dx)<8&&Math.abs(dy)<8)return;ax=Math.abs(dx)>Math.abs(dy)?1:2;if(ax===1){y0=null;return}}
     if(dy<=0){if(d.classList.contains('drag')){d.style.transform='';}return}
     e.preventDefault();d.classList.add('drag');d.style.transform=`translateY(${dy}px)`;
   },{passive:false});
@@ -1465,7 +1473,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=129;
+const APPV=130;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening

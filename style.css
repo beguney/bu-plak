@@ -970,3 +970,6 @@ dialog[open] .dart .isl{transition:none;transform:none}
 .hello.go .ctail{opacity:.85;animation:ctl 10s ease-in-out infinite alternate}
 @keyframes ctl{to{transform:translate(-3%,2%) rotate(-4deg)}}
 @media (prefers-reduced-motion:reduce){.hello.go .ctail{animation:none}}
+/* detail: the page scrolls only vertically; a sideways swipe locks it in place */
+#det .scroll{touch-action:pan-y}
+#det.drag .scroll{overflow:hidden}
