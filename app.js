@@ -308,13 +308,13 @@ function openDet(id){
   const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
   <div class="scroll"><div class="dt">
-   <div class="hero"><div class="dart" style="--lab:${esc(spineColors(r)[0])}"><div class="disc"></div>${cover(r)}</div></div>
+   <div class="hero"><div class="pzw" style="--lab:${esc(spineColors(r)[0])}"><div class="pzp"></div><div class="pzr"><div class="pzl">${cover(r)}</div><i class="pzh"></i></div><svg class="pza" viewBox="0 0 60 150" aria-hidden="true"><circle cx="40" cy="14" r="9"/><path d="M40 14 L40 92 L8 124"/><rect x="0" y="118" width="12" height="18" rx="2" transform="rotate(45 6 127)"/></svg><div class="pzm">${cover(r)}</div></div></div>
    <div class="info">
     <div class="ttl"><h2>${esc(r.title)}</h2><p>${esc(r.artist)}${r.year?' · '+esc(r.year):''}</p></div>
     ${r.want&&!ro?`<div class="listen ow"><button type="button" class="lbtn own" data-act="own" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Aldım, koleksiyona ekle</span></button></div>`:''}
     ${listenRow()}
     <div class="pills" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="a">Albüm</button><button type="button" role="tab" aria-selected="false" data-tab="b">Baskı</button><button type="button" role="tab" aria-selected="false" data-tab="c">Notlar</button></div>
-    <div data-pane="a">${chips.length?`<div class="chips" lang="en">${chips.map(c=>`<span>${esc(c)}</span>`).join('')}</div>`:''}${tr.length?`<div class="kv tk">${tr.map(([n,t,du],i)=>`<div class="r tr" data-ti="${i}"><span class="n">${esc(n)}</span><span class="trn"><b>${esc(t)}</b><small>${esc(r.artist)}</small></span><span class="du">${esc(du)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}<div class="story" hidden></div></div>
+    <div data-pane="a">${chips.length?`<p class="tagl" lang="en">${chips.map(c=>esc(c)).join('<i> · </i>')}</p>`:''}${tr.length?`<div class="kv tk">${tr.map(([n,t,du],i)=>`<div class="r tr" data-ti="${i}"><span class="n">${esc(n)}</span><span class="trn"><b>${esc(t)}</b><small>${esc(r.artist)}</small></span><span class="du">${esc(du)}</span></div>`).join('')}</div>`:'<div class="kv"><span class="r none">Parça listesi yok</span></div>'}<div class="story" hidden></div></div>
     <div data-pane="b" hidden>${ed.length||r.relNotes?`<div class="bcard">${ed.length?kv(ed):''}${r.relNotes?`<p class="bnote" role="button" tabindex="0">${esc(r.relNotes)}</p>`:''}</div>`:'<div class="kv"><span class="r none">Baskı bilgisi yok</span></div>'}</div>
     <div data-pane="c" hidden><div class="kv">${r.notes?`<div class="r txt">${esc(r.notes)}</div>`:'<span class="r none">Not yok</span>'}${r.added?`<div class="r"><span class="k">Rafa eklendi</span><span class="v">${esc(new Date(r.added).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}))}</span></div>`:''}</div></div>
     ${ro?`<div style="height:96px"></div>${FAB(`type="button" data-act="copy" data-w="" data-id="${esc(r.id)}"`,`type="button" data-act="copy" data-w="1" data-id="${esc(r.id)}"`)}`:''}
@@ -322,7 +322,7 @@ function openDet(id){
     ${ro?'':`<button class="del" type="button" data-act="del" data-id="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/></svg><span>Plağı sil</span></button>`}
    </div></div></div>`;
   d.showModal();buzz();trActs(d.querySelector('[data-pane=a]'));enrich(d,r);
-  if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
+  if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const lb=d.querySelector('.pzl');if(lb){lb.innerHTML=`<img src="${u}" alt="">`}}).catch(()=>{});
 }
 $('#det').addEventListener('click',async e=>{
   const d=$('#det');
@@ -1391,7 +1391,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=110,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=111,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
