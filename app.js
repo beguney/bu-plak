@@ -1391,7 +1391,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=111,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=112,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back

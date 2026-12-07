@@ -283,8 +283,8 @@ dialog[open] .disc{transform:translateX(32%) rotate(40deg)}
 .svcs button:first-child{border-top:0}
 .svcs button svg{width:18px;height:18px;color:var(--accent)}
 /* tilt to turn */
-.crate .box{transform:rotateX(calc(var(--gx,0deg) * .5)) rotateY(calc(var(--gy,0deg) * .35))}
-.crate .sl.on .box{transform:rotateX(var(--gx,0deg)) rotateY(var(--gy,0deg))}
+.crate .box{transform:rotateY(calc(var(--gy,0deg) * .35))}
+.crate .sl.on .box{transform:rotateY(var(--gy,0deg))}
 .mchip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 16px;border-radius:24px;background:var(--bg2);box-shadow:0 0 0 1px var(--line),0 12px 30px -14px var(--shadow);font-size:14px;color:var(--ink);white-space:nowrap;animation:rise .6s var(--ease) both}
 .mchip button{height:34px;border:0;background:none;font:inherit;color:var(--mute);display:grid;place-items:center;padding:0 8px}
 .mchip button[data-m=on]{background:var(--accent);color:#fff;border-radius:17px;padding:0 14px;font-weight:500;margin-left:6px}
