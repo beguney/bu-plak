@@ -151,11 +151,12 @@ function digBind(){
   D.addEventListener('pointerdown',e=>{cancelAnimationFrame(dig.anim);drag=true;moved=false;sy=ly=e.clientY;sx=e.clientX;sc=dig.c;st=lt=performance.now();vel=0});
   D.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-sy,dx=sx-e.clientX;if(!moved&&Math.abs(dy)<6&&Math.abs(dx)<6)return;if(!moved){moved=true;try{D.setPointerCapture(e.pointerId)}catch{}}
     const d=Math.abs(dy)>=Math.abs(dx)?dy:dx;const now=performance.now();vel=(e.clientY-ly)/Math.max(1,now-lt);ly=e.clientY;lt=now;
-    dig.c=Math.max(-.3,Math.min(dig.n-.7,sc+d/(D.clientHeight*.32)));digQ()});
-  const up=e=>{if(!drag)return;drag=false;if(!moved)return;const fl=Math.abs(vel)>.5?Math.sign(vel)*Math.min(4,Math.round(Math.abs(vel)*2)):0;digGo(Math.round(dig.c+fl*.6))};
+    // one record per swipe: the finger can move the stack at most one record either way
+    const b=Math.round(sc);dig.c=Math.max(-.3,Math.min(dig.n-.7,Math.max(b-1,Math.min(b+1,sc+d/(D.clientHeight*.5)))));digQ()});
+  const up=e=>{if(!drag)return;drag=false;if(!moved)return;const b=Math.round(sc),off=dig.c-b,dir=Math.abs(off)>.22?Math.sign(off):Math.abs(vel)>.45?Math.sign(vel):0;digGo(b+dir)};
   D.addEventListener('pointerup',up);D.addEventListener('pointercancel',up);
   D.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false;return}const b=e.target.closest('.dr');if(!b)return;const i=+b.dataset.i;if(i!==Math.round(dig.c)){e.stopPropagation();e.preventDefault();digGo(i)}},true);
-  D.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(dig.anim);dig.c=Math.max(0,Math.min(dig.n-1,dig.c+e.deltaY/240));digQ();clearTimeout(D._w);D._w=setTimeout(()=>digGo(Math.round(dig.c)),140)},{passive:false});
+  D.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(dig.anim);if(D._wl)return;D._wl=1;setTimeout(()=>D._wl=0,380);digGo(Math.round(dig.c)+Math.sign(e.deltaY))},{passive:false});
 }
 let lastOn=null,tiltQ=0,geo=null;
 addEventListener('resize',()=>{geo=null;qTilt()});addEventListener('orientationchange',()=>setTimeout(()=>{geo=null;qTilt()},300));
@@ -1408,7 +1409,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=120,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=121,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
