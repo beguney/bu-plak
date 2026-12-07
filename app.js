@@ -320,12 +320,20 @@ async function enrich(d,r){
 }
 /* detail: soft grainy ribbon behind the cover, in the cover's own colours; it starts under the status bar and scrolls away with the page */
 function ribCols(img){
-  const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(img,0,0,24,24);const d=x.getImageData(0,0,24,24).data;
+  const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(img,0,0,32,32);const d=x.getImageData(0,0,32,32).data;
+  // bucket by hue; dark or washed-out pixels only count as neutrals, so a dark cover area never becomes the flow colour
   const bins={};for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;let h=0;
    if(mx!==mn){h=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);h=(h*60+360)%360}
-   const key=sat<.18?'n'+Math.round(mx/64):'h'+Math.round(h/30),w=.3+sat,B=bins[key]||(bins[key]={w:0,r:0,g:0,b:0,s:sat});B.w+=w;B.r+=r*w;B.g+=g*w;B.b+=b*w}
-  let vs=Object.entries(bins);if(vs.filter(([k])=>!/^n[01]$/.test(k)).length>=1)vs=vs.filter(([k])=>!/^n[01]$/.test(k));const top=vs.map(e=>e[1]).sort((a,b)=>b.w*(.4+b.s)-a.w*(.4+a.s)).slice(0,3).map(B=>`rgb(${B.r/B.w|0},${B.g/B.w|0},${B.b/B.w|0})`);
+   const col=sat>=.22&&mx>=70,key=col?'h'+Math.round(h/24):'n',w=col?sat*(mx/255)+.05:.02,B=bins[key]||(bins[key]={w:0,r:0,g:0,b:0,n:0});B.w+=w;B.n++;B.r+=r*w;B.g+=g*w;B.b+=b*w}
+  const hues=Object.entries(bins).filter(([k,B])=>k!=='n'&&B.n>=6).map(e=>e[1]).sort((a,b)=>b.w-a.w);
+  const src=hues.length?hues:[bins.n].filter(Boolean);
+  const top=src.slice(0,3).map(B=>vivid([B.r/B.w,B.g/B.w,B.b/B.w],!hues.length));
   while(top.length&&top.length<3)top.push(top[top.length-1]);return top}
+/* lift a colour into a luminous range: never near-black, never paper-white; neutrals stay soft grey */
+function vivid([r,g,b],neutral){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;
+  if(mx!==mn){const dd=mx-mn;s=l>.5?dd/(2-mx-mn):dd/(mx+mn);h=mx===r?(g-b)/dd+(g<b?6:0):mx===g?(b-r)/dd+2:(r-g)/dd+4;h*=60}
+  const L=Math.min(.66,Math.max(.52,l)),S=neutral?Math.min(s,.12):Math.max(.5,Math.min(.85,s*1.15));
+  return hslRgb(`hsl(${h.toFixed(0)} ${(S*100).toFixed(0)}% ${(L*100).toFixed(0)}%)`)}
 /* fine grain inside the colour only: solid core stays smooth, the fading edge breaks into clean dots of the same colour (no grey haze) */
 function grainify(x,W,H,core){
   core=core||.5;const im=x.getImageData(0,0,W,H),d=im.data;
@@ -1498,7 +1506,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=131;
+const APPV=132;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
