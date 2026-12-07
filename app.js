@@ -572,7 +572,8 @@ async function photoFind2(small,opt,msg,res){
         ['artist','title','year','label','catno','genre','tracks','country','format'].forEach(k=>ai[k]&&setField(k,ai[k]));draft.srcUrl=ai.src_url||'https://www.discogs.com';if(ai.press_year&&ai.press_year!==ai.year)draft.pressYear=ai.press_year;if(ai.released)draft.released=ai.released;if(ai.color)draft.vcolor=ai.color;if(ai.rel_notes)draft.relNotes=ai.rel_notes;
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
         msg.innerHTML=esc(`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+(ai.press_year&&ai.press_year!==ai.year?', bu baskı '+ai.press_year:'')+')':''}. `)+SRCNOTE(draft.srcUrl);
-        if(ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}
+        // archive images are often photos taken by users: prefer Apple's official artwork when it exists
+        if(!(await itCover().catch(()=>false))&&ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}
         byFields(ai).then(l=>{if(l.length&&!(draft.mbid))showList(l.slice(0,9))}).catch(()=>{});
         return}
       msg.textContent=`Barkod (${code}) kayıtlarda yok. İnternette aranıyor…`;
@@ -1369,7 +1370,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=101,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=102,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
