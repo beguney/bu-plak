@@ -64,7 +64,9 @@ function filtered(){
   const q=state.q.toLocaleLowerCase('tr');
   const a=listRecs().filter(r=>!q||[r.artist,r.title,r.label,r.catno,r.year,r.genre,r.notes].join(' ').toLocaleLowerCase('tr').includes(q));
   const k=state.sort;
-  return a.sort((x,y)=>k==='added'?(y.added||0)-(x.added||0):k==='year'?(Number(x.year)||9999)-(Number(y.year)||9999):String(x[k]||'').localeCompare(String(y[k]||''),'tr'));
+  // artist order ignores a leading "The" (same rule as the letter bar), then albums by year within an artist
+  const ak=r=>String(r.artist||'').trim().replace(/^the\s+/i,'');
+  return a.sort((x,y)=>k==='added'?(y.added||0)-(x.added||0):k==='year'?(Number(x.year)||9999)-(Number(y.year)||9999):k==='artist'?ak(x).localeCompare(ak(y),'tr',{sensitivity:'base'})||(Number(x.year)||9999)-(Number(y.year)||9999)||String(x.title||'').localeCompare(String(y.title||''),'tr'):String(x[k]||'').localeCompare(String(y[k]||''),'tr'));
 }
 function chrome(){
   $('#viewBtn').innerHTML=I[state.view]||I.crate;$('#viewBtn').setAttribute('aria-label','Görünüm: '+VN[state.view]+'. Değiştirmek için dokun');
@@ -706,7 +708,7 @@ async function afterLogin(){
   }catch(e){toast('Hesaba bağlanılamadı')}
 }
 const pub=path=>cloud.sb.storage.from('covers').getPublicUrl(path).data.publicUrl;
-function clean(rec){const {hasCover,_blob,_preview,...d}=rec;return d}
+function clean(rec){const {hasCover,_blob,_preview,synced,_vct,...d}=rec;return d}
 async function pushRec(rec){
   if(!cloud.user||!cloud.profile)return;
   let cover_path=rec.coverPath||null;
@@ -714,7 +716,8 @@ async function pushRec(rec){
     const b=await getCover(rec.id).catch(()=>null);
     if(b){const p=`${cloud.user.id}/${rec.id}.jpg`;const {error}=await cloud.sb.storage.from('covers').upload(p,b,{upsert:true,contentType:'image/jpeg'});if(!error){cover_path=p;rec.coverPath=p;await putRec(rec)}}
   }
-  await cloud.sb.from('records').upsert({user_id:cloud.user.id,id:rec.id,data:{...clean(rec),price:rec.price??null,from:rec.from??null,notes:rec.notes??null},cover_path,updated_at:new Date(rec.updated||rec.added||Date.now()).toISOString()});
+  const {error:ue}=await cloud.sb.from('records').upsert({user_id:cloud.user.id,id:rec.id,data:{...clean(rec),price:rec.price??null,from:rec.from??null,notes:rec.notes??null},cover_path,updated_at:new Date(rec.updated||rec.added||Date.now()).toISOString()});
+  if(!ue&&!rec.synced){rec.synced=1;await putRec(rec).catch(()=>{})}
 }
 async function pushAll(){for(const r of state.recs){try{await pushRec(r)}catch{}}}
 async function delRemote(id){if(!cloud.user)return;try{await cloud.sb.from('records').delete().eq('user_id',cloud.user.id).eq('id',id);await cloud.sb.storage.from('covers').remove([`${cloud.user.id}/${id}.jpg`])}catch{}}
@@ -725,10 +728,13 @@ async function pullOwn(){
   for(const row of data){
     const l=mine.get(row.id),rt=Date.parse(row.updated_at)||0;
     if(l&&(l.updated||l.added||0)>=rt){if(row.cover_path&&!l.hasCover&&!l.coverUrl){l.coverUrl=pub(row.cover_path);l.coverPath=row.cover_path;await putRec(l);n++}continue}
-    const r={...row.data,...(pv.get(row.id)||{}),id:row.id,coverPath:row.cover_path||undefined,hasCover:l?l.hasCover:false};
+    const r={...row.data,...(pv.get(row.id)||{}),id:row.id,synced:1,coverPath:row.cover_path||undefined,hasCover:l?l.hasCover:false};
     if(row.cover_path&&!r.hasCover)r.coverUrl=pub(row.cover_path);
     await putRec(r);n++;
   }
+  // records this account synced before but that are gone from the cloud were deleted on another device
+  {const ids=new Set(data.map(x=>x.id)),gone=state.recs.filter(r=>r.synced&&!ids.has(r.id));
+   if(gone.length&&(data.length||gone.length<3))for(const r of gone){await delRec(r.id).catch(()=>{});await delCover(r.id).catch(()=>{});n++}}
   if(n)await load();
 }
 async function loadFriends(){
@@ -1385,7 +1391,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=105,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=106,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
