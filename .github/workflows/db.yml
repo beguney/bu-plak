@@ -30,6 +30,19 @@ jobs:
           echo "select count(*) as recs, count(cover_path) as with_cover_path, count(*) filter (where data ? 'coverUrl') as with_cover_url from public.records;" | q
           echo "select count(*) as objects, max(created_at) as last_upload from storage.objects where bucket_id='covers';" | q
           echo "select policyname, cmd from pg_policies where schemaname='storage' order by 1;" | q
+      - name: Kapak kaynakları (renk okuma izni)
+        run: |
+          q() { jq -Rs '{query: .}' | curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-; }
+          echo "select coalesce(case when cover_path is not null then 'https://$PROJECT_REF.supabase.co/storage/v1/object/public/covers/'||cover_path end, data->>'coverUrl') as u from public.records where cover_path is not null or data ? 'coverUrl';" | q | jq -r '.[].u // empty' | grep -E '^https?://' > /tmp/u.txt || true
+          echo "Kapak adresi sayısı: $(wc -l < /tmp/u.txt)"
+          # only hosts and results are printed (no paths): status, CORS header, and whether the image survives a redirect with CORS
+          while read -r u; do
+            h=$(echo "$u" | awk -F/ '{print $3}')
+            r=$(curl -sS -o /dev/null -L -w '%{http_code} %{url_effective}' -H 'Origin: https://beguney.github.io' -D /tmp/h.txt "$u" 2>/dev/null || echo "ERR -")
+            code=${r%% *}; fin=$(echo "${r#* }" | awk -F/ '{print $3}')
+            acao=$(grep -i '^access-control-allow-origin' /tmp/h.txt | tail -1 | tr -d '\r' | awk '{print $2}')
+            echo "$h -> $fin | $code | CORS:${acao:-YOK}"
+          done < /tmp/u.txt | sort | uniq -c | sort -rn
       - name: Giriş yönlendirme adresleri
         run: |
           A="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
