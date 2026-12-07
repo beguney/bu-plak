@@ -366,9 +366,17 @@ function detRib(d,r){
     const lit=(c,f)=>{const m=String(c).match(/\d+/g);if(!m)return c;let [R,G,B]=m.slice(0,3).map(Number);const a=(R+G+B)/3;[R,G,B]=[R,G,B].map(v=>Math.max(0,Math.min(255,a+(v-a)*1.35)));f=f??.3;return `rgb(${R+(255-R)*f|0},${G+(255-G)*f|0},${B+(255-B)*f|0})`};
     try{flowPaint(cv,cols.map(c=>lit(c,isDark()?.12:.3)),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
   const img=d.querySelector('.dart img');
-  const fall=()=>{const t=String(tone(r));draw([t,spineColors(r)[0],t])};
+  // fallback: the record's stored cover tint if it is rgb, else a calm hue from the title (never a dark hsl parsed as rgb)
+  const fall=()=>{const t=String(r.color||'');if(/^rgb/i.test(t)){draw([t,t,t]);return}
+    const h=hash((r.artist||'')+(r.title||''))%360,hc=(H,S,L)=>{S/=100;L/=100;const f=n=>{const k=(n+H/30)%12,a=S*Math.min(L,1-L);return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1))))};return `rgb(${f(0)},${f(8)},${f(4)})`};
+    draw([hc(h,60,52),hc((h+40)%360,55,48),hc((h+300)%360,50,55)])};
   if(!img){fall();return}
-  const go=()=>{try{const c=ribCols(img);c.length?draw(c):fall()}catch{fall()}};
+  const src=img.currentSrc||img.src;
+  // a cover from another site can't be read by a canvas unless it is fetched with CORS: try a CORS copy before giving up
+  const viaCors=()=>{if(!/^https?:/i.test(src)){fall();return}const im=new Image();im.crossOrigin='anonymous';
+    im.onload=()=>{try{const c=ribCols(im);c.length?draw(c):fall()}catch{fall()}};im.onerror=fall;
+    im.src=src+(src.includes('?')?'&':'?')+'rib=1'};
+  const go=()=>{try{const c=ribCols(img);c.length?draw(c):fall()}catch{viaCors()}};
   if(img.complete&&img.naturalWidth)go();else{img.addEventListener('load',go,{once:true});img.addEventListener('error',fall,{once:true})}
 }
 function openDet(id){
@@ -1457,7 +1465,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=128;
+const APPV=129;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
