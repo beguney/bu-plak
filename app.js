@@ -128,7 +128,7 @@ function digPaint(force){
     let sh=0,flat=false;
     if(d<=0){const k=Math.min(1,-d),e=k*k*(3-2*k),j=Math.max(0,-d-1);
       // tips toward you and lies flat on the floor in front of the bin; older ones stay underneath
-      const E=(e*H*1.2).toFixed(1);// lift the eye so the floor is seen from above
+      const E=(e*H*0.45).toFixed(1);// lift the eye so the floor is seen from above
       t=`translateY(${-E}px) perspective(900px) translateY(${E}px) translate3d(0,${((F[0]+j*0.004)*H).toFixed(1)}px,${((F[1]+e*0.02)*H).toFixed(1)}px) rotateX(${(F[2]+(-90-F[2])*e).toFixed(2)}deg)`;z=700-Math.round(j*10);flat=k>.55;sh=j?Math.min(.35,j*.08):0}
     else if(d<1){const B=back(1);t=P(F[0]+(B[0]-F[0])*d,F[1]+(B[1]-F[1])*d,F[2]+(B[2]-F[2])*d);sh=d*.1}
     else{const B=back(d);t=P(B[0],B[1],B[2]);sh=Math.min(.5,.1+(d-1)*.07)}
@@ -1391,7 +1391,7 @@ render();
   initMotion();loadAvatar();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   // the iPhone app's web view keeps index.html cached for a while: check the published version and reload past the cache
-  const APPV=106,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
+  const APPV=107,vchk=()=>fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n)}}).catch(()=>{});
   vchk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)vchk()});
 })();
 // iOS leaves the page scrolled up after the keyboard closes, which lifts the bottom bar: snap back
