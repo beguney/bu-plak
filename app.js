@@ -320,6 +320,13 @@ function ribCols(img){
    const key=sat<.18?'n'+Math.round(mx/64):'h'+Math.round(h/30),w=.3+sat,B=bins[key]||(bins[key]={w:0,r:0,g:0,b:0,s:sat});B.w+=w;B.r+=r*w;B.g+=g*w;B.b+=b*w}
   let vs=Object.entries(bins);if(vs.filter(([k])=>!/^n[01]$/.test(k)).length>=1)vs=vs.filter(([k])=>!/^n[01]$/.test(k));const top=vs.map(e=>e[1]).sort((a,b)=>b.w*(.4+b.s)-a.w*(.4+a.s)).slice(0,3).map(B=>`rgb(${B.r/B.w|0},${B.g/B.w|0},${B.b/B.w|0})`);
   while(top.length&&top.length<3)top.push(top[top.length-1]);return top}
+/* fine grain inside the colour only: solid core stays smooth, the fading edge breaks into clean dots of the same colour (no grey haze) */
+function grainify(x,W,H,core){
+  core=core||.5;const im=x.getImageData(0,0,W,H),d=im.data;
+  for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;if(!a)continue;
+    if(a>=core){d[i+3]=Math.min(255,(a+(Math.random()-.5)*.08)*255);continue}
+    const p=Math.pow(a/core,1.6);d[i+3]=Math.random()<p?(core*(.75+.25*Math.random()))*255:0}
+  x.putImageData(im,0,0)}
 /* grainy airbrushed ribbon: soft colour dabs along a smooth curve, then stochastic grain so the edges scatter like sprayed pigment */
 function flowPaint(cv,cols,seed,dark){
   const W=cv.width,H=cv.height,x=cv.getContext('2d');x.clearRect(0,0,W,H);
@@ -348,11 +355,7 @@ function flowPaint(cv,cols,seed,dark){
       x.fillStyle=g;x.fillRect(X-r,Y-r,2*r,2*r);
     }
   }
-  // stipple grain: alpha becomes stochastic so edges scatter like sprayed pigment
-  const im=x.getImageData(0,0,W,H),d=im.data;
-  for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;if(!a)continue;const n=Math.random();
-    const m=Math.min(a,1-a)*2;let o=a*1.15+(n-.5)*1.6*m;d[i+3]=Math.max(0,Math.min(1,o))*255}
-  x.putImageData(im,0,0);
+  grainify(x,W,H,.42);
 }
 function detRib(d,r){
   d.querySelector('.drib')?.remove();
@@ -360,8 +363,8 @@ function detRib(d,r){
   const sc=d.querySelector('.scroll');if(sc)sc.addEventListener('scroll',()=>{w.style.transform=`translateY(${-sc.scrollTop}px)`},{passive:true});
   const draw=cols=>{if(!cols||!cols.length)return;const cv=document.createElement('canvas'),k=Math.min(3,devicePixelRatio||1);
     cv.width=Math.round((w.clientWidth||390)*k);cv.height=Math.round((w.clientHeight||560)*k);w.appendChild(cv);
-    const lit=c=>{const m=String(c).match(/\d+/g);if(!m)return c;let [R,G,B]=m.slice(0,3).map(Number);const a=(R+G+B)/3;[R,G,B]=[R,G,B].map(v=>Math.max(0,Math.min(255,a+(v-a)*1.35)));return `rgb(${R+(255-R)*.3|0},${G+(255-G)*.3|0},${B+(255-B)*.3|0})`};
-    try{flowPaint(cv,isDark()?cols:cols.map(lit),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
+    const lit=(c,f)=>{const m=String(c).match(/\d+/g);if(!m)return c;let [R,G,B]=m.slice(0,3).map(Number);const a=(R+G+B)/3;[R,G,B]=[R,G,B].map(v=>Math.max(0,Math.min(255,a+(v-a)*1.35)));f=f??.3;return `rgb(${R+(255-R)*f|0},${G+(255-G)*f|0},${B+(255-B)*f|0})`};
+    try{flowPaint(cv,cols.map(c=>lit(c,isDark()?.12:.3)),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
   const img=d.querySelector('.dart img');
   const fall=()=>{const t=String(tone(r));draw([t,spineColors(r)[0],t])};
   if(!img){fall();return}
@@ -1441,13 +1444,11 @@ function cloudGrain(el){
   if(!el)return;const bw=el.clientWidth,bh=el.clientHeight;if(!bw||!bh)return;
   const k=Math.min(3,devicePixelRatio||1),cv=document.createElement('canvas');cv.width=Math.round(bw*k);cv.height=Math.round(bh*k);
   const W=cv.width,H=cv.height,x=cv.getContext('2d'),bl=50*k;
-  [[.30,.20,.46,.40,'10,132,255',.55],[.44,.38,.40,.34,'59,63,216',.5],[.26,.46,.30,.28,'94,200,255',.35]].forEach(([l,t,w,hh,c,a])=>{
+  [[.30,.20,.46,.40,'10,132,255',.7],[.44,.38,.40,.34,'59,63,216',.65],[.30,.46,.28,.26,'40,110,255',.45]].forEach(([l,t,w,hh,c,a])=>{
     const cx=(l+w/2)*W,cy=(t+hh/2)*H,rx=w*W/2+bl,ry=hh*H/2+bl;x.save();x.translate(cx,cy);x.scale(1,ry/rx);
     const g=x.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,`rgba(${c},${a})`);g.addColorStop(.45,`rgba(${c},${a*.8})`);g.addColorStop(1,`rgba(${c},0)`);
     x.fillStyle=g;x.fillRect(-rx,-rx,2*rx,2*rx);x.restore()});
-  const im=x.getImageData(0,0,W,H),d=im.data;
-  for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;if(!a)continue;const m=Math.min(a,1-a)*2;d[i+3]=Math.max(0,Math.min(1,a*1.15+(Math.random()-.5)*1.5*m))*255}
-  x.putImageData(im,0,0);el.innerHTML='';el.appendChild(cv);el.classList.add('gr');
+  grainify(x,W,H,.4);el.innerHTML='';el.appendChild(cv);el.classList.add('gr');
 }
 async function greet(){
   if(greeted)return;greeted=true;
@@ -1468,7 +1469,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=126;
+const APPV=127;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
