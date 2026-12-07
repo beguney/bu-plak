@@ -280,6 +280,8 @@ async function enrich(d,r){
 }
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
+  // older records lost their vinyl colour to the cover tint: fetch it once from the archive, show it next time
+  if(!ro&&!r.vcolor&&!r._vct&&r.srcUrl&&r.barcode&&navigator.onLine){r._vct=1;aiFind(null,'arsiv',r.barcode).then(a=>{if(a&&!a.err&&a.color){r.vcolor=a.color;putRec(r).catch(()=>{})}else putRec(r).catch(()=>{})}).catch(()=>{})}
   const chips=[r.year,...String(r.genre||'').split(/\s*[,/]\s*/)].map(x=>String(x||'').trim()).filter(Boolean);
   const relD=r.released&&/^\d{4}-\d{2}-\d{2}$/.test(r.released)?new Date(r.released).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):r.released;
   const ed=[['Çıkış',[relD||r.pressYear,r.country].filter(Boolean).join(', ')],['Renk',r.vcolor||(r.color&&!/^(rgb|hsl|#)/i.test(r.color)?r.color:'')],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
