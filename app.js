@@ -320,11 +320,48 @@ function ribCols(img){
    const key=sat<.18?'n'+Math.round(mx/64):'h'+Math.round(h/30),w=.3+sat,B=bins[key]||(bins[key]={w:0,r:0,g:0,b:0,s:sat});B.w+=w;B.r+=r*w;B.g+=g*w;B.b+=b*w}
   let vs=Object.entries(bins);if(vs.filter(([k])=>!/^n[01]$/.test(k)).length>=1)vs=vs.filter(([k])=>!/^n[01]$/.test(k));const top=vs.map(e=>e[1]).sort((a,b)=>b.w*(.4+b.s)-a.w*(.4+a.s)).slice(0,3).map(B=>`rgb(${B.r/B.w|0},${B.g/B.w|0},${B.b/B.w|0})`);
   while(top.length&&top.length<3)top.push(top[top.length-1]);return top}
+/* grainy airbrushed ribbon: soft colour dabs along a smooth curve, then stochastic grain so the edges scatter like sprayed pigment */
+function flowPaint(cv,cols,seed,dark){
+  const W=cv.width,H=cv.height,x=cv.getContext('2d');x.clearRect(0,0,W,H);
+  let s=seed>>>0||1;const rnd=()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return (s>>>0)/4294967296};
+  const hex=c=>{const m=String(c).match(/\d+/g);return m?m.slice(0,3).map(Number):[120,120,120]};
+  const C=cols.map(hex);
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const colAt=t=>{const n=C.length-1,f=Math.min(n-1e-6,Math.max(0,t*n)),i=Math.floor(f);return mix(C[i],C[i+1]||C[i],f-i)};
+  // curve: cubic bezier chain through 4 points, varying with seed
+  const v=rnd();
+  const j=()=>(rnd()-.5)*.12;const P=v<.5?[[-.15,.12+j()],[.42+j(),.22+j()],[.62+j(),.6+j()],[1.15,.8+j()]]:[[1.15,.1+j()],[.58+j(),.24+j()],[.38+j(),.6+j()],[-.15,.82+j()]];
+  const cr=(p0,p1,p2,p3,t)=>{const t2=t*t,t3=t2*t;return [0,1].map(i=>.5*((2*p1[i])+(-p0[i]+p2[i])*t+(2*p0[i]-5*p1[i]+4*p2[i]-p3[i])*t2+(-p0[i]+3*p1[i]-3*p2[i]+p3[i])*t3))};
+  const pts=[P[0],...P,P[P.length-1]];
+  const at=t=>{const n=pts.length-3,f=Math.min(n-1e-6,t*n),i=Math.floor(f);return cr(pts[i],pts[i+1],pts[i+2],pts[i+3],f-i)};
+  const strands=4,base=Math.min(W,H)*.14;
+  for(let k=0;k<strands;k++){
+    const off=(k-(strands-1)/2)*base*.5*(1+.4*Math.sin(k*2.3)),shift=k*.12-.18,wk=1-.18*Math.abs(k-1.5);
+    for(let t=0;t<=1;t+=.004){
+      const p=at(t),q=at(Math.min(1,t+.004));const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx*W,dy*H)||1;const nx=-dy*H/L,ny=dx*W/L;
+      const taper=Math.pow(Math.sin(Math.PI*Math.min(1,Math.max(0,t))),.7);const wob=Math.sin(t*3+k*1.9)*base*.35*taper;
+      const X=p[0]*W+nx*(off+wob),Y=p[1]*H+ny*(off+wob);
+      const r=base*(.3+1.05*Math.pow(taper,1.4))*wk*(.8+.3*Math.sin(t*3.3+k*2.1));
+      const c=mix(colAt(Math.min(1,Math.max(0,t+shift))),C[k%C.length],.75);
+      const g=x.createRadialGradient(X,Y,0,X,Y,r);
+      g.addColorStop(0,`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${.1*taper+.012})`);g.addColorStop(1,`rgba(${c[0]|0},${c[1]|0},${c[2]|0},0)`);
+      x.fillStyle=g;x.fillRect(X-r,Y-r,2*r,2*r);
+    }
+  }
+  // stipple grain: alpha becomes stochastic so edges scatter like sprayed pigment
+  const im=x.getImageData(0,0,W,H),d=im.data;
+  for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;if(!a)continue;const n=Math.random();
+    const m=Math.min(a,1-a)*2;let o=a*1.15+(n-.5)*1.6*m;d[i+3]=Math.max(0,Math.min(1,o))*255}
+  x.putImageData(im,0,0);
+}
 function detRib(d,r){
   d.querySelector('.drib')?.remove();
   const w=document.createElement('div');w.className='drib';w.setAttribute('aria-hidden','true');d.prepend(w);
   const sc=d.querySelector('.scroll');if(sc)sc.addEventListener('scroll',()=>{w.style.transform=`translateY(${-sc.scrollTop}px)`},{passive:true});
-  const draw=cols=>{if(!cols||!cols.length)return;w.innerHTML=`<svg viewBox="0 0 400 560" preserveAspectRatio="none"><defs><linearGradient id="drg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cols[0]}"/><stop offset=".5" stop-color="${cols[1]}"/><stop offset="1" stop-color="${cols[2]}"/></linearGradient><filter id="dgr" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceGraphic" stdDeviation="18" result="b"/><feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="3" result="n"/><feDisplacementMap in="b" in2="n" scale="50" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#dgr)"><path d="M-20 40 C 120 -40, 260 20, 300 150 S 260 380, 420 470" fill="none" stroke="url(#drg)" stroke-width="80" stroke-linecap="round"/><path d="M20 460 C 120 380, 180 300, 330 300" fill="none" stroke="url(#drg)" stroke-width="26" stroke-linecap="round" opacity=".7"/></g></svg>`;requestAnimationFrame(()=>w.classList.add('on'))};
+  const draw=cols=>{if(!cols||!cols.length)return;const cv=document.createElement('canvas'),k=Math.min(3,devicePixelRatio||1);
+    cv.width=Math.round((w.clientWidth||390)*k);cv.height=Math.round((w.clientHeight||560)*k);w.appendChild(cv);
+    const lit=c=>{const m=String(c).match(/\d+/g);if(!m)return c;let [R,G,B]=m.slice(0,3).map(Number);const a=(R+G+B)/3;[R,G,B]=[R,G,B].map(v=>Math.max(0,Math.min(255,a+(v-a)*1.35)));return `rgb(${R+(255-R)*.3|0},${G+(255-G)*.3|0},${B+(255-B)*.3|0})`};
+    try{flowPaint(cv,isDark()?cols:cols.map(lit),hash(String(r.id))||7)}catch{}requestAnimationFrame(()=>w.classList.add('on'))};
   const img=d.querySelector('.dart img');
   const fall=()=>{const t=String(tone(r));draw([t,spineColors(r)[0],t])};
   if(!img){fall();return}
