@@ -835,12 +835,14 @@ async function loadFriends(){
   const other=x=>x.follower===me?x.followee:x.follower,st=new Map(),rank={ok:3,req:2,sent:1};
   (fr||[]).forEach(x=>{const o=other(x),v=x.approved?'ok':x.follower===me?'sent':'req';if(!st.has(o)||rank[v]>rank[st.get(o)])st.set(o,v)});
   const ids=[...st.keys()];
-  if(!ids.length){cloud.friends=[];cloud.reqs=[];cloud.sent=[];reqDot();return}
+  if(!ids.length){cloud.friends=[];cloud.reqs=[];cloud.sent=[];cloud.feed=[];reqDot();return}
   const {data:ps}=await cloud.sb.from('profiles').select('id,username,display_name').in('id',ids);
   const ok=ids.filter(i=>st.get(i)==='ok');
-  const {data:cnt}=ok.length?await cloud.sb.from('records').select('user_id').in('user_id',ok):{data:[]};
-  const c={};(cnt||[]).forEach(x=>c[x.user_id]=(c[x.user_id]||0)+1);
-  const all=(ps||[]).map(p=>({...p,count:c[p.id]||0,st:st.get(p.id)})).sort((a,b)=>a.username.localeCompare(b.username));
+  const {data:cnt}=ok.length?await cloud.sb.from('records').select('user_id,id,cover_path,updated_at,artist:data->>artist,title:data->>title,curl:data->>coverUrl,added:data->>added,want:data->>want').in('user_id',ok):{data:[]};
+  const c={},rec={};(cnt||[]).forEach(x=>{if(x.want==='true')return;c[x.user_id]=(c[x.user_id]||0)+1;const t=+x.added||Date.parse(x.updated_at)||0,u=x.cover_path?pub(x.cover_path):(/^https:\/\//.test(x.curl||'')?x.curl:'');(rec[x.user_id]=rec[x.user_id]||[]).push({id:x.id,artist:x.artist||'',title:x.title||'',t,u})});
+  Object.values(rec).forEach(l=>l.sort((a,b)=>b.t-a.t));
+  const all=(ps||[]).map(p=>({...p,count:c[p.id]||0,st:st.get(p.id),last:(rec[p.id]||[]).slice(0,3)})).sort((a,b)=>a.username.localeCompare(b.username));
+  cloud.feed=all.filter(x=>x.st==='ok').flatMap(x=>(rec[x.id]||[]).slice(0,6).map(r=>({...r,who:x}))).sort((a,b)=>b.t-a.t).slice(0,8);
   cloud.friends=all.filter(x=>x.st==='ok');cloud.reqs=all.filter(x=>x.st==='req');cloud.sent=all.filter(x=>x.st==='sent');reqDot();
 }
 function reqDot(){const b=$('#frBtn');if(b)b.classList.toggle('rq',!!(cloud.reqs&&cloud.reqs.length))}
@@ -869,6 +871,7 @@ async function oauth(p){try{
   if(capP('Browser')){const {data,error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:'buplak://auth',skipBrowserRedirect:true}});if(error)throw error;await capP('Browser').open({url:data.url,presentationStyle:'popover'});return}
   const {error}=await cloud.sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}});if(error)throw error}catch(e){const m=$('#amsg');if(m)m.textContent='Giriş başlatılamadı: '+(e.message||e)}}
 const ACCLOGO='<div class="acc-logo"><svg class="lmark al" viewBox="88 148 336 216" aria-hidden="true"><rect class="b1" x="88" y="148" width="25.5" height="216"/><rect class="b2" x="125" y="148" width="26" height="216"/><rect class="b3" x="162" y="148" width="26" height="216"/><rect class="sq" x="208" y="148" width="215.5" height="216"/><circle class="ho" cx="315" cy="256" r="62"/><circle class="dt" cx="315" cy="256" r="25.7"/></svg><b>BuPlak</b></div>';
+function ago(t){const m=Math.round((Date.now()-t)/6e4);if(m<2)return 'az önce';if(m<60)return m+' dk önce';const h=Math.round(m/60);if(h<24)return h+' saat önce';const d=Math.round(h/24);if(d<7)return d+' gün önce';return new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}
 function openAccount(mode){
   const f=$('#acct');
   if(!cloudOn()){f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Hesap</span><span style="width:44px"></span></div><div class="scroll"><div class="empty" style="padding-top:40px"><h2>Henüz bağlı değil</h2><p>Arkadaş özelliği kuruluyor. Kurulum bitince burada giriş yapabileceksin.</p></div></div>`;f.showModal();return}
@@ -887,10 +890,10 @@ function openAccount(mode){
     f.innerHTML=`<form id="pf" novalidate style="display:contents"><div class="nav"><span style="width:44px"></span><span class="t">Kullanıcı adı</span><span style="width:44px"></span></div><div class="scroll"><div class="acc-hero"><h2>Bir kullanıcı adı seç</h2><p>Arkadaşların seni bu adla bulacak.</p></div><div class="fg"><div class="fr"><label for="p-u">Kullanıcı adı</label><input id="p-u" name="u" autocapitalize="none" placeholder="burak" required></div></div><p class="msg" id="amsg"></p><div style="text-align:center;margin-top:18px"><button class="pbtn" type="submit">Devam</button></div></div></form>`;
   }else{
     f.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button><span class="t">Arkadaşlar</span><span style="width:44px"></span></div>
-    <div class="scroll"><div class="acc-hero"><div class="av">${esc(cloud.profile.username.slice(0,1).toUpperCase())}</div><h2>@${esc(cloud.profile.username)}</h2><p>${state.recs.length} plak · hesabına kayıtlı</p></div>
+    <div class="scroll fscr">${(cloud.reqs||[]).length?`<div class="fg"><h4>İstekler</h4>${cloud.reqs.map(x=>`<div class="frow frq"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>Arkadaş olmak istiyor</small></span><button type="button" class="fbt no" data-fno="${esc(x.id)}">Sil</button><button type="button" class="fbt ok" data-fok="${esc(x.id)}">Onayla</button></div>`).join('')}</div>`:''}
+    ${(cloud.feed||[]).length?`<div class="fg"><h4>Son eklenenler</h4><div class="feed">${cloud.feed.map(r=>`<button type="button" class="fdi" data-fid="${esc(r.who.id)}">${r.u?`<img src="${esc(r.u)}" alt="" loading="lazy">`:`<i style="background:hsl(${hash(r.artist+r.title)%360} 35% 45%)"></i>`}<span><b>${esc(r.title)}</b><em>${esc(r.artist)}</em><small>@${esc(r.who.username)}${r.t?' · '+ago(r.t):''}</small></span></button>`).join('')}</div></div>`:''}
+    <div class="fg"><h4>Arkadaşlar</h4>${cloud.friends.length||(cloud.sent||[]).length?cloud.friends.map(x=>`<button class="frow frc" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><span class="frcs">${(x.last||[]).map(r=>r.u?`<img src="${esc(r.u)}" alt="" loading="lazy">`:`<i style="background:hsl(${hash(r.artist+r.title)%360} 35% 45%)"></i>`).join('')}</span></button>`).join('')+(cloud.sent||[]).map(x=>`<div class="frow frq"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>İstek gönderildi</small></span><button type="button" class="fbt no" data-fno="${esc(x.id)}">Geri al</button></div>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaşın yok. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz. O onaylayınca birbirinizin rafını görürsünüz.</p>'}</div>
     <div class="fg"><h4>Arkadaş ekle</h4><form id="ff2" class="fsr" style="margin:0" novalidate><label>${I.plus}<input id="fu" placeholder="Kullanıcı adı" autocapitalize="none" autocomplete="off" enterkeyhint="go"></label></form><p class="msg" id="fmsg" style="text-align:left;margin:8px 0 0"></p></div>
-    ${(cloud.reqs||[]).length?`<div class="fg"><h4>İstekler</h4>${cloud.reqs.map(x=>`<div class="frow frq"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>Arkadaş olmak istiyor</small></span><button type="button" class="fbt no" data-fno="${esc(x.id)}">Sil</button><button type="button" class="fbt ok" data-fok="${esc(x.id)}">Onayla</button></div>`).join('')}</div>`:''}
-    <div class="fg"><h4>Arkadaşlar</h4>${cloud.friends.length||(cloud.sent||[]).length?cloud.friends.map(x=>`<button class="frow" type="button" data-fid="${esc(x.id)}"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>${x.count} plak</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')+(cloud.sent||[]).map(x=>`<div class="frow frq"><span class="av s">${esc(x.username.slice(0,1).toUpperCase())}</span><span><b>@${esc(x.username)}</b><small>İstek gönderildi</small></span><button type="button" class="fbt no" data-fno="${esc(x.id)}">Geri al</button></div>`).join(''):'<p class="msg" style="text-align:left;margin:10px 0 0">Henüz arkadaşın yok. Arkadaşına uygulamanın linkini at, hesap açınca kullanıcı adını buraya yaz. O onaylayınca birbirinizin rafını görürsünüz.</p>'}</div>
     ${cloud.friends.length?'<p class="msg" style="text-align:left;margin:14px 0 0">Rafını yalnızca onayladığın arkadaşların görür. Fiyat, not ve nereden bilgisi sadece sana açıktır.</p>':''}
 </div>`;
   }
@@ -1324,6 +1327,19 @@ const ROW=(k,label,extra='',chev=true)=>`<button type="button" class="prow" data
 const GH=t=>`<h4 class="pgh">${t}</h4>`;
 const OUTR=(k,label,extra='')=>`<button type="button" class="prow" data-p="${k}"><span>${label}</span>${extra}<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg></button>`;
 let meView='main';
+/* paint the cover-coloured grainy flow into any box (profile "Son eklenen" card) */
+function flowInto(box,r,img){
+  if(!box)return;const draw=cols=>{const cv=document.createElement('canvas'),k=Math.min(3,devicePixelRatio||1);cv.width=Math.max(1,Math.round(box.clientWidth*k));cv.height=Math.max(1,Math.round(box.clientHeight*k));box.innerHTML='';box.appendChild(cv);
+    const lit=c=>{const m=String(c).match(/\d+/g);if(!m)return c;const f=isDark()?.12:.3;const [R,G,B]=m.slice(0,3).map(Number);return `rgb(${R+(255-R)*f|0},${G+(255-G)*f|0},${B+(255-B)*f|0})`};
+    try{flowPaint(cv,cols.map(lit),hash(String(r.id))||7)}catch{}};
+  const fall=()=>{const h=hash((r.artist||'')+(r.title||''))%360;draw([`hsl(${h} 60% 52%)`,`hsl(${(h+40)%360} 55% 48%)`].map(hslRgb))};
+  if(!img){fall();return}
+  const src=img.currentSrc||img.src;
+  const cors=()=>{if(!/^https?:/i.test(src))return fall();const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{draw(ribCols(im))}catch{fall()}};im.onerror=fall;im.src=src+(src.includes('?')?'&':'?')+'rib=1'};
+  const go=()=>{try{const c=ribCols(img);c.length?draw(c):fall()}catch{cors()}};
+  if(img.complete&&img.naturalWidth)go();else{img.addEventListener('load',go,{once:true});img.addEventListener('error',fall,{once:true})}
+}
+function hslRgb(c){const m=String(c).match(/[\d.]+/g);if(!m)return c;const [H,S0,L0]=m.map(Number),S=S0/100,L=L0/100,f=n=>{const k=(n+H/30)%12,a=S*Math.min(L,1-L);return Math.round(255*(L-a*Math.max(-1,Math.min(k-3,9-k,1))))};return `rgb(${f(0)},${f(8)},${f(4)})`}
 async function openMe(view){
   meView=view||'main';
   const d=$('#me');const own=state.recs.filter(r=>!r.want),want=state.recs.filter(r=>r.want);
@@ -1337,6 +1353,12 @@ async function openMe(view){
   const title=name||(user?'@'+user:'Plak sever');
   const sub=cloud.user?(user&&name?'@'+user:''):'';
   const stat=(n,l)=>`<div class="st"><b>${n}</b><span>${l}</span></div>`;
+  const big=(n,l,sm)=>`<div class="mbi"><b>${n}</b><span>${l}</span>${sm?`<small>${sm}</small>`:''}</div>`;
+  const top=(f)=>{const m=new Map();own.forEach(r=>f(r).forEach(k=>{k=String(k||'').trim();if(!k)return;const key=k.toLocaleLowerCase('tr');const e=m.get(key)||[k,0];e[1]++;m.set(key,e)}));return [...m.values()].sort((a,b)=>b[1]-a[1])[0]||null};
+  const topA=top(r=>[r.artist]),topG=top(r=>String(r.genre||'').split(/\s*[,/]\s*/));
+  const old=own.filter(r=>/^\d{4}/.test(String(r.year||''))).sort((a,b)=>parseInt(a.year)-parseInt(b.year))[0]||null;
+  const byAdd=[...own].sort((a,b)=>(b.added||0)-(a.added||0)),last=byAdd[0]||null;
+  const strip=byAdd.map(r=>urls.get(r.id)||(r.coverUrl&&/^https:\/\//.test(r.coverUrl)?r.coverUrl:'')).filter(Boolean).slice(0,14);
   const gear='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   const back='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>';
   let body;
@@ -1358,16 +1380,18 @@ async function openMe(view){
     <p class="legal" style="text-align:left;margin:12px 36px 0">This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.</p></div>`;
   }else{
     body=`<div class="nav"><span style="width:44px"></span><span class="t">Profil</span><button class="ic" type="button" data-p="set" aria-label="Ayarlar">${gear}</button></div>
-  <div class="scroll"><div class="me-hero">
+  <div class="scroll">${strip.length>=3?`<div class="mstrip" aria-hidden="true"><div class="mst-in">${(()=>{let l=[...strip];while(l.length<10)l=l.concat(strip);return [...l,...l]})().map(u=>`<img src="${esc(u)}" alt="">`).join('')}</div></div>`:''}<div class="me-hero">
     <button type="button" class="me-av" data-p="avatar" aria-label="Profil fotoğrafı">${avUrl?`<img src="${avUrl}" alt="">`:`<span>${esc((name||user||'B').slice(0,1).toLocaleUpperCase('tr'))}</span>`}<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.4-2h4.8l1.4 2h1.7A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg></i></button>
     <div class="me-id"><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}${since?`<p class="since">${esc(since)} tarihinden beri</p>`:''}</div>
   </div>
-  <div class="stats">${stat(own.length,'Koleksiyon')}${stat(month?'+'+month:'0','Bu ay eklenen')}${stat(want.length,'İstiyorum')}${stat(artists,'Sanatçı')}</div>
+  <div class="mbig">${big(own.length,'plak',month?`bu ay +${month}`:(want.length?`${want.length} istek listende`:''))}${big(artists,'sanatçı',topA?`en çok ${esc(topA[0])} (${topA[1]})`:'')}${topG?big(esc(topG[0]),'favori tür',`${topG[1]} plak`):''}${old?big(esc(old.year),'en eski plağın',esc(old.title)):''}</div>
+  ${last?`<button type="button" class="mlast" data-p="last" data-id="${esc(last.id)}"><span class="mlf"></span>${cover(last)}<span class="mlt"><small>Son eklenen</small><b>${esc(last.title)}</b><em>${esc(last.artist)}${last.added?' · '+ago(last.added):''}</em></span></button>`:''}
   <div class="pg">${cloud.user?ROW('friends','Arkadaşlar',`<em>${(cloud.reqs||[]).length?cloud.reqs.length+' istek':cloud.friends.length||''}</em>`):ROW('signin','Giriş yap ya da hesap aç','')}</div>
   </div>`;
   }
   d.innerHTML=body;
   if(!d.open)tabOpen(d);
+  {const c=d.querySelector('.mlast');if(c&&last)requestAnimationFrame(()=>flowInto(c.querySelector('.mlf'),last,c.querySelector('img')))}
 }
 $('#me').addEventListener('click',async e=>{
   const b=e.target.closest('[data-p]');if(!b)return;const d=$('#me'),p=b.dataset.p;buzz();
@@ -1378,6 +1402,7 @@ $('#me').addEventListener('click',async e=>{
   if(p==='src-mb')return window.open('https://musicbrainz.org','_blank','noopener');
   if(p==='src-wiki')return window.open('https://www.wikipedia.org','_blank','noopener');
   if(p==='avatar')return $('#avf').click();
+  if(p==='last'){openDet(b.dataset.id);return}
   if(p==='motion'){if(motion.on){mSet('off');stopMotion()}else await askMotion();return mMenu()}
   if(p==='theme'){setTheme(!isDark());return openMe(meView)}
   if(p==='friends'){sheetClose(d);return act('acct')}
@@ -1473,7 +1498,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=130;
+const APPV=131;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
