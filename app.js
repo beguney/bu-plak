@@ -312,6 +312,25 @@ async function enrich(d,r){
     setTimeout(()=>{d.classList.remove('snap');setX(d,dx<0?W()*.6:-W()*.6,0);openDet(n.id);const sc=d.querySelector('.scroll');if(sc)sc.scrollTop=0;
       requestAnimationFrame(()=>requestAnimationFrame(()=>{d.classList.add('snap');setX(d,0,1);setTimeout(()=>d.classList.remove('snap','mv'),300)}))},200)},{passive:true});
 }
+/* detail: soft grainy ribbon behind the cover, in the cover's own colours; it starts under the status bar and scrolls away with the page */
+function ribCols(img){
+  const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(img,0,0,24,24);const d=x.getImageData(0,0,24,24).data;
+  const bins={};for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;let h=0;
+   if(mx!==mn){h=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);h=(h*60+360)%360}
+   const key=sat<.18?'n'+Math.round(mx/64):'h'+Math.round(h/30),w=.3+sat,B=bins[key]||(bins[key]={w:0,r:0,g:0,b:0,s:sat});B.w+=w;B.r+=r*w;B.g+=g*w;B.b+=b*w}
+  let vs=Object.entries(bins);if(vs.filter(([k])=>!/^n[01]$/.test(k)).length>=1)vs=vs.filter(([k])=>!/^n[01]$/.test(k));const top=vs.map(e=>e[1]).sort((a,b)=>b.w*(.4+b.s)-a.w*(.4+a.s)).slice(0,3).map(B=>`rgb(${B.r/B.w|0},${B.g/B.w|0},${B.b/B.w|0})`);
+  while(top.length&&top.length<3)top.push(top[top.length-1]);return top}
+function detRib(d,r){
+  d.querySelector('.drib')?.remove();
+  const w=document.createElement('div');w.className='drib';w.setAttribute('aria-hidden','true');d.prepend(w);
+  const sc=d.querySelector('.scroll');if(sc)sc.addEventListener('scroll',()=>{w.style.transform=`translateY(${-sc.scrollTop}px)`},{passive:true});
+  const draw=cols=>{if(!cols||!cols.length)return;w.innerHTML=`<svg viewBox="0 0 400 560" preserveAspectRatio="none"><defs><linearGradient id="drg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cols[0]}"/><stop offset=".5" stop-color="${cols[1]}"/><stop offset="1" stop-color="${cols[2]}"/></linearGradient><filter id="dgr" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceGraphic" stdDeviation="18" result="b"/><feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="3" result="n"/><feDisplacementMap in="b" in2="n" scale="50" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#dgr)"><path d="M-20 40 C 120 -40, 260 20, 300 150 S 260 380, 420 470" fill="none" stroke="url(#drg)" stroke-width="80" stroke-linecap="round"/><path d="M20 460 C 120 380, 180 300, 330 300" fill="none" stroke="url(#drg)" stroke-width="26" stroke-linecap="round" opacity=".7"/></g></svg>`;requestAnimationFrame(()=>w.classList.add('on'))};
+  const img=d.querySelector('.dart img');
+  const fall=()=>{const t=String(tone(r));draw([t,spineColors(r)[0],t])};
+  if(!img){fall();return}
+  const go=()=>{try{const c=ribCols(img);c.length?draw(c):fall()}catch{fall()}};
+  if(img.complete&&img.naturalWidth)go();else{img.addEventListener('load',go,{once:true});img.addEventListener('error',fall,{once:true})}
+}
 function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   // older records lost their vinyl colour to the cover tint: fetch it once from the archive, show it next time
@@ -339,6 +358,7 @@ function openDet(id){
   const wasOpen=d.open;if(!d.open)d.showModal();buzz();
   // pull the record out only once the sheet has finished sliding up, so the motion is actually seen
   {const dr=d.querySelector('.dart');if(dr)setTimeout(()=>dr.classList.add('out'),wasOpen?120:560)}
+  detRib(d,r);
 trActs(d.querySelector('[data-pane=a]'));enrich(d,r);
   if(r.hasLabel&&!ro)getCover(r.id+':label').then(b=>{if(!b)return;const u=URL.createObjectURL(b);const disc=d.querySelector('.disc');if(disc){disc.style.setProperty('--labimg',`url(${u})`);disc.classList.add('img')}}).catch(()=>{});
 }
@@ -1397,7 +1417,7 @@ async function greet(){
   let done=false;const end=()=>{if(done)return;done=true;h.classList.add('out');setTimeout(()=>h.remove(),650)};
   h.addEventListener('click',end);setTimeout(end,3200);
 }
-const APPV=123;
+const APPV=124;
 function vnew(){return fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const n=parseInt(t,10);if(n>APPV&&!sessionStorage.getItem('plak-rl-'+n)){sessionStorage.setItem('plak-rl-'+n,'1');location.replace(location.pathname+'?r='+n);return true}return false}).catch(()=>false)}
 /* ---------- boot ---------- */
 // nothing is drawn until the records are loaded, so an empty shelf never flashes before the opening
