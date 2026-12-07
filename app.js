@@ -282,7 +282,7 @@ function openDet(id){
   const r=cur().find(x=>x.id===id);if(!r)return;const ro=!!state.friend;
   const chips=[r.year,...String(r.genre||'').split(/\s*[,/]\s*/)].map(x=>String(x||'').trim()).filter(Boolean);
   const relD=r.released&&/^\d{4}-\d{2}-\d{2}$/.test(r.released)?new Date(r.released).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):r.released;
-  const ed=[['Çıkış',[relD||r.pressYear,r.country].filter(Boolean).join(', ')],['Renk',r.color],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
+  const ed=[['Çıkış',[relD||r.pressYear,r.country].filter(Boolean).join(', ')],['Renk',r.vcolor||(r.color&&!/^(rgb|hsl|#)/i.test(r.color)?r.color:'')],['Plak şirketi',r.label],['Katalog no',r.catno],['Format',r.format],['Barkod',r.barcode],['Plak',r.cond],['Kapak',r.sleeve],['Alış fiyatı',money(r.price)],['Nereden',r.from]].filter(x=>x[1]);
   const tr=(r.tracks||'').split('\n').map(s=>s.trim()).filter(Boolean).map(t=>{let du='';const q=t.match(/\s+\(?(\d{1,2}:\d{2})\)?$/);if(q){du=q[1];t=t.slice(0,q.index)}const m=t.match(/^([A-Z]?\d{1,2}|[A-Z]\d?)\s+(.*)$/);return m?[m[1],m[2],du]:['',t,du]});
   const d=$('#det');d.dataset.id=r.id;
   d.innerHTML=`<div class="nav"><button class="ic" type="button" data-act="close" aria-label="Kapat">${I.down}</button>${ro?'<span style="width:44px"></span>':`<button class="tx" type="button" data-act="edit" data-id="${esc(r.id)}">Düzenle</button>`}</div>
@@ -431,6 +431,8 @@ async function byBarcode(code){
     const dg=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,'');
     // keep only releases whose catalogue number really is these digits (search is fuzzy)
     l=(k.releases||[]).filter(r=>(r['label-info']||[]).some(li=>dg(li['catalog-number'])===cn)||dg(r.barcode)===dg(code))}}
+  // search results can be loose: keep only releases whose barcode (or catalogue number) really is this code
+  {const dg=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,''),k=dg(code),cn=k.slice(0,-1);l=l.filter(r=>dg(r.barcode)===k||(cn.length>=8&&(r['label-info']||[]).some(li=>dg(li['catalog-number'])===cn)))}
   return l;
 }
 async function byText(q){
@@ -557,7 +559,7 @@ async function photoFind2(small,opt,msg,res){
       draft.barcode=code;
       if(first&&first.arc){const ai=first.arc;
         // exact barcode hit in the big record archive: fill at once, look for matching editions afterwards
-        ['artist','title','year','label','catno','genre','tracks','country','format'].forEach(k=>ai[k]&&setField(k,ai[k]));draft.srcUrl=ai.src_url||'https://www.discogs.com';if(ai.press_year&&ai.press_year!==ai.year)draft.pressYear=ai.press_year;if(ai.released)draft.released=ai.released;if(ai.color)draft.color=ai.color;if(ai.rel_notes)draft.relNotes=ai.rel_notes;
+        ['artist','title','year','label','catno','genre','tracks','country','format'].forEach(k=>ai[k]&&setField(k,ai[k]));draft.srcUrl=ai.src_url||'https://www.discogs.com';if(ai.press_year&&ai.press_year!==ai.year)draft.pressYear=ai.press_year;if(ai.released)draft.released=ai.released;if(ai.color)draft.vcolor=ai.color;if(ai.rel_notes)draft.relNotes=ai.rel_notes;
         $('#mq').value=[ai.artist,ai.title].filter(Boolean).join(' ');
         msg.innerHTML=esc(`Barkod plak arşivinde bulundu: ${ai.artist?ai.artist+' · ':''}${ai.title}${ai.year?' ('+ai.year+(ai.press_year&&ai.press_year!==ai.year?', bu baskı '+ai.press_year:'')+')':''}. `)+SRCNOTE(draft.srcUrl);
         if(ai.cover){try{await setCover(await (await fetch(ai.cover)).blob())}catch{}}

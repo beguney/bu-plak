@@ -91,6 +91,10 @@ on conflict (id) do nothing;
 drop policy if exists "covers write own" on storage.objects;
 create policy "covers write own" on storage.objects for insert to authenticated
   with check (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text and public.is_member());
+-- yeniden yüklerken (upsert) depo kendi dosyanı okuyabilmeli
+drop policy if exists "covers read own" on storage.objects;
+create policy "covers read own" on storage.objects for select to authenticated
+  using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text and public.is_member());
 drop policy if exists "covers update own" on storage.objects;
 create policy "covers update own" on storage.objects for update to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text and public.is_member());
